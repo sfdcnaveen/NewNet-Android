@@ -1,0 +1,79 @@
+package com.newnet.android.data.local
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.newnet.android.ui.theme.ThemeMode
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "newnet_settings")
+
+data class AppSettings(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColor: Boolean = true,
+    val scrobblingEnabled: Boolean = true,
+    val liveSpeedEnabled: Boolean = false,
+    val keepAwakeEnabled: Boolean = false,
+    val ytdlpVersion: String = "",
+    val lastNotifiedUpdateTag: String = "",
+)
+
+class SettingsStore(private val context: Context) {
+
+    private object Keys {
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val SCROBBLING_ENABLED = booleanPreferencesKey("scrobbling_enabled")
+        val LIVE_SPEED_ENABLED = booleanPreferencesKey("live_speed_enabled")
+        val KEEP_AWAKE_ENABLED = booleanPreferencesKey("keep_awake_enabled")
+        val YTDLP_VERSION = stringPreferencesKey("ytdlp_version")
+        val LAST_NOTIFIED_UPDATE_TAG = stringPreferencesKey("last_notified_update_tag")
+    }
+
+    val settings: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
+        val themeName = prefs[Keys.THEME_MODE] ?: ThemeMode.SYSTEM.name
+        val themeMode = runCatching { ThemeMode.valueOf(themeName) }.getOrDefault(ThemeMode.SYSTEM)
+        AppSettings(
+            themeMode = themeMode,
+            dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: true,
+            scrobblingEnabled = prefs[Keys.SCROBBLING_ENABLED] ?: true,
+            liveSpeedEnabled = prefs[Keys.LIVE_SPEED_ENABLED] ?: false,
+            keepAwakeEnabled = prefs[Keys.KEEP_AWAKE_ENABLED] ?: false,
+            ytdlpVersion = prefs[Keys.YTDLP_VERSION] ?: "",
+            lastNotifiedUpdateTag = prefs[Keys.LAST_NOTIFIED_UPDATE_TAG] ?: "",
+        )
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        context.settingsDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setDynamicColor(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.DYNAMIC_COLOR] = enabled }
+    }
+
+    suspend fun setScrobblingEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.SCROBBLING_ENABLED] = enabled }
+    }
+
+    suspend fun setLiveSpeedEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.LIVE_SPEED_ENABLED] = enabled }
+    }
+
+    suspend fun setKeepAwakeEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.KEEP_AWAKE_ENABLED] = enabled }
+    }
+
+    suspend fun setYtdlpVersion(version: String) {
+        context.settingsDataStore.edit { it[Keys.YTDLP_VERSION] = version }
+    }
+
+    suspend fun setLastNotifiedUpdateTag(tag: String) {
+        context.settingsDataStore.edit { it[Keys.LAST_NOTIFIED_UPDATE_TAG] = tag }
+    }
+}

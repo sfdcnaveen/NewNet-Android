@@ -1,36 +1,23 @@
-# Gradle
+# Gradle & build outputs
 .gradle/
 build/
-**/build/
-!gradle/wrapper/gradle-wrapper.jar
-!gradle/wrapper/gradle-wrapper.properties
-
-# Android Studio / IDE
-.idea/
-*.iml
-*.ipr
-*.iws
-.vscode/
-.DS_Store
-
-# Local configuration & secrets
-local.properties
-*.jks
-*.keystore
-*.p12
-*.pepk
-google-services.json
-.env
-.env.*
-
-# APKs & bundles
+app/build/
+build/test-apk/
 *.apk
 *.aab
 *.ap_
 *.dex
 
-# Logs & captures
-*.log
+# Local configuration & secrets
+local.properties
+*.jks
+*.keystore
+keystore.properties
+
+# IDE
+.idea/
+*.iml
+.DS_Store
 captures/
 .externalNativeBuild/
 .cxx/

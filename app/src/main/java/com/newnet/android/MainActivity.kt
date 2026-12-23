@@ -1,0 +1,138 @@
+package com.newnet.android
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.newnet.android.core.download.UrlValidator
+import com.newnet.android.data.local.AppSettings
+import com.newnet.android.service.NetworkSpeedService
+import com.newnet.android.ui.navigation.NewNetApp
+import com.newnet.android.ui.theme.NewNetTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+
+    private var sharedUrl by mutableStateOf<String?>(null)
+    private var openSettingsRequest by mutableStateOf(false)
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) reconcileLiveSpeedService()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        handleIncomingIntent(intent)
+        reconcileLiveSpeedService()
+
+        val app = application as NewNetApplication
+
+        setContent {
+            val settings by app.settingsStore.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
+
+            LaunchedEffect(settings.keepAwakeEnabled) {
+                if (settings.keepAwakeEnabled) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
+
+            NewNetTheme(
+                themeMode = settings.themeMode,
+                dynamicColor = settings.dynamicColor,
+            ) {
+                NewNetApp(
+                    sharedUrl = sharedUrl,
+                    onSharedUrlConsumed = { sharedUrl = null },
+                    openSettingsRequest = openSettingsRequest,
+                    onOpenSettingsConsumed = { openSettingsRequest = false },
+                    onRequestNotificationPermission = ::requestNotificationPermissionIfNeeded,
+                )
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        reconcileLiveSpeedService()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    /**
+     * Ensures the Live Speed foreground notification stays active whenever the user
+     * has Live Speed turned on (including after app updates, reinstalls, or reboots).
+     */
+    private fun reconcileLiveSpeedService() {
+        val app = application as NewNetApplication
+        lifecycleScope.launch {
+            val enabled = app.settingsStore.settings.first().liveSpeedEnabled
+            if (!enabled) return@launch
+            if (NetworkSpeedService.trafficState.value.isRunning) return@launch
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val granted = ContextCompat.checkSelfPermission(
+                    this@MainActivity,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ) == PackageManager.PERMISSION_GRANTED
+                if (!granted) return@launch
+            }
+            val startIntent = Intent(this@MainActivity, NetworkSpeedService::class.java).apply {
+                action = NetworkSpeedService.ACTION_START
+            }
+            runCatching {
+                ContextCompat.startForegroundService(this@MainActivity, startIntent)
+            }
+        }
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        if (intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false)) {
+            openSettingsRequest = true
+            intent.removeExtra(EXTRA_OPEN_SETTINGS)
+        }
+        if (intent.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+            UrlValidator.extractFirstHttpsUrl(text)?.let { url ->
+                sharedUrl = url
+            }
+        }
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    companion object {
+        const val EXTRA_OPEN_SETTINGS = "open_settings"
+    }
+}

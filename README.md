@@ -2,39 +2,41 @@
 
 A lightweight, privacy-focused native Android companion to [NewNet](https://github.com/sfdcnaveen/NewNet) for macOS — built with **Kotlin**, **Jetpack Compose**, and **Material 3 Expressive**.
 
-> **Status:** Initial repository setup (planning complete; implementation not started yet).
+> **Status:** `V0.1.0` released — installable `arm64-v8a` APK available on GitHub Releases.
 
-## Planned v1 Features
+## Material 3 Expressive Design
 
-- **Music Scrobbling:** Automatic **Last.fm** and **ListenBrainz** scrobbling via Android's `NotificationListenerService` (works across Spotify, Apple Music, YouTube Music, Tidal, and local players).
-- **Now Playing Card:** Material 3 Expressive card with album art, a subtle cover-matched glow, quick playback controls, and integrated outline → fill brand symbols for **Last.fm** and **ListenBrainz**.
-- **Video & Audio Downloader (`yt-dlp`):** Share-to-download support from YouTube, Reddit, TikTok, and more via `youtubedl-android`, with audio extraction (MP3), trimming, GIF export, and direct Android ringtone creation.
-- **Network Tools:** One-tap internet speed test and optional live network speed notification.
-- **Keep Awake:** Quick toggle and Quick Settings tile to keep the screen awake.
+- **`MaterialExpressiveTheme`** with spring-based `MotionScheme.expressive()` (respects Android reduced motion), Light / Dark / Dynamic Color, and font scaling.
+- **`MediumFlexibleTopAppBar`** with smooth collapsing scroll behavior.
+- **`ShortNavigationBar`** with distinct outlined → filled icons across **Network**, **Downloads**, **Music**, and **Wallpapers**.
+- **`ButtonGroup` + `ToggleButton`** connected button group for theme selection.
+- **`LoadingIndicator` / `ContainedLoadingIndicator`**, **`LinearWavyProgressIndicator`**, and **`CircularWavyProgressIndicator`**.
+- Morphing press shapes (`ButtonDefaults.shapes()`, `IconButtonDefaults.shapes()`) on primary actions and transport controls.
+- Adaptive launcher icon matching macOS NewNet with a dedicated `<monochrome>` layer for Material You themed icons.
 
-### Explicitly Excluded for v1
+## Features
+
+- **Music Scrobbling:** Automatic **Last.fm** (2-field web auth: API Key + Secret) and **ListenBrainz** (token auth with strict-TLS retry) scrobbling via `NotificationListenerService` + `MediaSessionManager`. Scrobbles after the **first 30 seconds** with duplicate prevention, loop detection, and offline retry (`WorkManager`).
+- **Now Playing Card:** Album art with a tight centered cover-matched glow, wavy progress bar, playback controls, and integrated outline → fill brand symbols for **Last.fm** and **ListenBrainz**.
+- **Clean Recent Scrobbles:** Minimal rows (artwork/icon, title, artist, relative timestamp) with a top-right clear icon button.
+- **`yt-dlp` Media Downloader (Seal-inspired):** Share-to-download (`ACTION_SEND`) via `youtubedl-android` (`arm64-v8a`) + FFmpeg, supporting **Video / MP3 / M4A / Opus / GIF / Ringtone**, trim presets (`Full / 30s / 60s / Custom`), media info & format picker, metadata/thumbnail/chapter embedding, split-by-chapters, subtitles, SponsorBlock, playlists, concurrent fragments, download archive, rate limit, force IPv4, custom command templates, tap-to-play (default player or system chooser), and in-app `yt-dlp` updates.
+- **Wallpapers:** Live gallery backed by [NaveenPhotographyPortfolio](https://naveen-photography-portfolio.vercel.app) with pull-to-refresh, infinite scroll, pinch-to-zoom preview, **Save to Gallery**, and **Set Wallpaper** handing untouched full-resolution originals directly to Android's native wallpaper setter.
+- **Network Tools & Keep Awake:** Repeatable multi-stream HTTPS speed test (median ping, jitter, warmed 4-stream download, confirmed 3-stream upload), persistent optional live network speed notification (`TrafficStats`, restarts after app update/reboot and pauses when screen is off), and Keep Awake toggle + Quick Settings tile.
+- **In-App GitHub Updates:** Periodic 12-hour release check with once-per-version notification and in-app APK download/install restricted strictly to official GitHub HTTPS hosts.
+- **Minimal Settings & Privacy:** No filler copy; provider rows appear only when Scrobbling is enabled; saved credentials encrypted with **Android Keystore (AES-256-GCM)** and collapsed behind compact status rows. Cleartext HTTP and cloud backups are disabled.
+
+### Explicitly Excluded / Deferred
+- BitTorrent downloads (deferred)
 - Discord Rich Presence
 - Speech-to-Text & Clipboard History *(built into Android / Gboard)*
 - macOS-only utilities *(Scroll Inverter, Finder Cut & Paste, Quit on Close)*
 
-## Privacy
-- Zero ads, zero telemetry, zero analytics.
-- Credentials and tokens stay encrypted on-device.
-
 ## Local CLI Build Setup (No Android Studio Required)
-
-Your MacBook already has the core tools installed:
-- **JDK:** OpenJDK 21 (Temurin LTS)
-- **Android SDK:** `~/Library/Android/sdk`
-- **Device CLI:** `adb` (`/opt/homebrew/bin/adb`)
-
-Once Gradle scaffolding is added:
 
 ```bash
 export ANDROID_HOME="$HOME/Library/Android/sdk"
-./gradlew test
-./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew test assembleDebug
+adb install -r build/test-apk/NewNet-Android-debug-arm64-v8a.apk
 ```
 
 See [AGENTS.md](AGENTS.md) for engineering, design, and delivery standards, and [docs/ROADMAP.md](docs/ROADMAP.md) for the phased build plan.
