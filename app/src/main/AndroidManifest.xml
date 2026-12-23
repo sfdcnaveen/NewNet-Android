@@ -91,6 +91,58 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".widget.KeepAwakeCompactWidgetProvider"
+            android:exported="true"
+            android:label="Keep Awake">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.newnet.android.widget.KEEP_AWAKE_TOGGLE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_keep_awake_compact_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.KeepAwakeTimersWidgetProvider"
+            android:exported="true"
+            android:label="Keep Awake Timers">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.newnet.android.widget.KEEP_AWAKE_TOGGLE" />
+                <action android:name="com.newnet.android.widget.KEEP_AWAKE_PRESET" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_keep_awake_timers_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.NetworkSpeedWidgetProvider"
+            android:exported="true"
+            android:label="Internet Speed">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.newnet.android.widget.NETWORK_TOGGLE_LIVE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_network_speed_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.YtDlpWidgetProvider"
+            android:exported="true"
+            android:label="yt-dlp Downloader">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_ytdlp_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

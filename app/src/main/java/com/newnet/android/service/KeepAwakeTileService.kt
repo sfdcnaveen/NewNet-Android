@@ -277,5 +277,8 @@ object KeepAwakeController {
                 ComponentName(context, KeepAwakeTileService::class.java),
             )
         }
+        runCatching {
+            com.newnet.android.widget.KeepAwakeWidgetHelper.refreshAll(context)
+        }
     }
 }

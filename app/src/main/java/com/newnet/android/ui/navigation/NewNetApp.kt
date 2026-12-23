@@ -118,6 +118,10 @@ fun NewNetApp(
     onOpenSettingsConsumed: () -> Unit,
     showUpdateDialogRequest: Boolean,
     onShowUpdateDialogConsumed: () -> Unit,
+    openTabRequest: String? = null,
+    onOpenTabConsumed: () -> Unit = {},
+    pasteDownloadRequest: Boolean = false,
+    onPasteDownloadConsumed: () -> Unit = {},
     onRequestNotificationPermission: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -206,6 +210,37 @@ fun NewNetApp(
                 navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true }
             }
             onOpenSettingsConsumed()
+        }
+    }
+
+    LaunchedEffect(openTabRequest, backStack != null) {
+        val target = openTabRequest
+        if (!target.isNullOrBlank() && backStack != null) {
+            runCatching {
+                navController.navigate(target) {
+                    popUpTo(initialStartRoute) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            }
+            onOpenTabConsumed()
+        }
+    }
+
+    LaunchedEffect(pasteDownloadRequest, backStack != null) {
+        if (pasteDownloadRequest && backStack != null) {
+            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+            val primary = cm?.primaryClip
+            val raw = if (primary != null && primary.itemCount > 0) {
+                primary.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+            } else {
+                ""
+            }
+            val extracted = com.newnet.android.core.download.UrlValidator.extractFirstHttpsUrl(raw) ?: raw.trim()
+            if (extracted.isNotBlank()) {
+                downloadsViewModel.setUrl(extracted)
+            }
+            onPasteDownloadConsumed()
         }
     }
 

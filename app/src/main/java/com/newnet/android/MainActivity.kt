@@ -31,6 +31,8 @@ class MainActivity : ComponentActivity() {
     private var sharedUrl by mutableStateOf<String?>(null)
     private var openSettingsRequest by mutableStateOf(false)
     private var showUpdateDialogRequest by mutableStateOf(false)
+    private var openTabRequest by mutableStateOf<String?>(null)
+    private var pasteDownloadRequest by mutableStateOf(false)
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -70,6 +72,10 @@ class MainActivity : ComponentActivity() {
                     onOpenSettingsConsumed = { openSettingsRequest = false },
                     showUpdateDialogRequest = showUpdateDialogRequest,
                     onShowUpdateDialogConsumed = { showUpdateDialogRequest = false },
+                    openTabRequest = openTabRequest,
+                    onOpenTabConsumed = { openTabRequest = null },
+                    pasteDownloadRequest = pasteDownloadRequest,
+                    onPasteDownloadConsumed = { pasteDownloadRequest = false },
                     onRequestNotificationPermission = ::requestNotificationPermissionIfNeeded,
                 )
             }
@@ -123,6 +129,15 @@ class MainActivity : ComponentActivity() {
             showUpdateDialogRequest = true
             intent.removeExtra(EXTRA_SHOW_UPDATE_DIALOG)
         }
+        intent.getStringExtra(EXTRA_OPEN_TAB)?.let { tab ->
+            openTabRequest = tab
+            intent.removeExtra(EXTRA_OPEN_TAB)
+        }
+        if (intent.getBooleanExtra(EXTRA_PASTE_DOWNLOAD, false)) {
+            pasteDownloadRequest = true
+            openTabRequest = "downloads"
+            intent.removeExtra(EXTRA_PASTE_DOWNLOAD)
+        }
         if (intent.action == Intent.ACTION_SEND) {
             val mime = intent.type.orEmpty()
             if (mime.startsWith("text/") || mime.isEmpty()) {
@@ -157,5 +172,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_OPEN_SETTINGS = "open_settings"
         const val EXTRA_SHOW_UPDATE_DIALOG = "show_update_dialog"
+        const val EXTRA_OPEN_TAB = "open_tab"
+        const val EXTRA_PASTE_DOWNLOAD = "paste_download"
     }
 }

@@ -69,6 +69,16 @@ class NetworkViewModel(application: Application) : AndroidViewModel(application)
         testJob = viewModelScope.launch {
             speedTestClient.runTest { update ->
                 speedTestState.value = update
+                if (update.phase == SpeedTestPhase.DONE) {
+                    viewModelScope.launch {
+                        app.settingsStore.setLastSpeedTest(
+                            pingMs = update.pingMs.toInt(),
+                            downloadMbps = update.downloadMbps,
+                            uploadMbps = update.uploadMbps,
+                        )
+                        com.newnet.android.widget.NetworkSpeedWidgetProvider.refreshAll(app)
+                    }
+                }
             }
         }
     }
@@ -88,6 +98,7 @@ class NetworkViewModel(application: Application) : AndroidViewModel(application)
                 }
                 context.startService(intent)
             }
+            com.newnet.android.widget.NetworkSpeedWidgetProvider.refreshAll(context)
         }
     }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -22,6 +23,9 @@ data class AppSettings(
     val dynamicColor: Boolean = true,
     val scrobblingEnabled: Boolean = true,
     val liveSpeedEnabled: Boolean = false,
+    val lastSpeedPingMs: Int = 0,
+    val lastSpeedDownMbps: Double = 0.0,
+    val lastSpeedUpMbps: Double = 0.0,
     val keepAwakeEnabled: Boolean = false,
     val keepAwakeEndEpochMs: Long = 0L,
     val keepAwakeDurationMinutes: Int = 0,
@@ -40,6 +44,9 @@ class SettingsStore(private val context: Context) {
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val SCROBBLING_ENABLED = booleanPreferencesKey("scrobbling_enabled")
         val LIVE_SPEED_ENABLED = booleanPreferencesKey("live_speed_enabled")
+        val LAST_SPEED_PING_MS = intPreferencesKey("last_speed_ping_ms")
+        val LAST_SPEED_DOWN_MBPS = doublePreferencesKey("last_speed_down_mbps")
+        val LAST_SPEED_UP_MBPS = doublePreferencesKey("last_speed_up_mbps")
         val KEEP_AWAKE_ENABLED = booleanPreferencesKey("keep_awake_enabled")
         val KEEP_AWAKE_END_EPOCH_MS = longPreferencesKey("keep_awake_end_epoch_ms")
         val KEEP_AWAKE_DURATION_MINUTES = intPreferencesKey("keep_awake_duration_minutes")
@@ -59,6 +66,9 @@ class SettingsStore(private val context: Context) {
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: true,
             scrobblingEnabled = prefs[Keys.SCROBBLING_ENABLED] ?: true,
             liveSpeedEnabled = prefs[Keys.LIVE_SPEED_ENABLED] ?: false,
+            lastSpeedPingMs = prefs[Keys.LAST_SPEED_PING_MS] ?: 0,
+            lastSpeedDownMbps = prefs[Keys.LAST_SPEED_DOWN_MBPS] ?: 0.0,
+            lastSpeedUpMbps = prefs[Keys.LAST_SPEED_UP_MBPS] ?: 0.0,
             keepAwakeEnabled = prefs[Keys.KEEP_AWAKE_ENABLED] ?: false,
             keepAwakeEndEpochMs = prefs[Keys.KEEP_AWAKE_END_EPOCH_MS] ?: 0L,
             keepAwakeDurationMinutes = prefs[Keys.KEEP_AWAKE_DURATION_MINUTES] ?: 0,
@@ -87,6 +97,14 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setLiveSpeedEnabled(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.LIVE_SPEED_ENABLED] = enabled }
+    }
+
+    suspend fun setLastSpeedTest(pingMs: Int, downloadMbps: Double, uploadMbps: Double) {
+        context.settingsDataStore.edit {
+            it[Keys.LAST_SPEED_PING_MS] = pingMs
+            it[Keys.LAST_SPEED_DOWN_MBPS] = downloadMbps
+            it[Keys.LAST_SPEED_UP_MBPS] = uploadMbps
+        }
     }
 
     suspend fun setKeepAwakeEnabled(enabled: Boolean) {
