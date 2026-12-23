@@ -72,6 +72,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import coil3.size.Precision
 import com.newnet.android.core.wallpaper.WallpaperItem
 import com.newnet.android.core.wallpaper.WallpaperUrlBuilder
 
@@ -245,17 +249,22 @@ private fun WallpaperPreviewDialog(
     onSetWallpaper: (WallpaperItem) -> Unit,
     onSave: (WallpaperItem) -> Unit,
 ) {
+    if (photos.isEmpty()) return
+    val context = LocalContext.current
+    val safeInitial = initialIndex.coerceIn(0, (photos.size - 1).coerceAtLeast(0))
     val pagerState = rememberPagerState(
-        initialPage = initialIndex.coerceIn(0, (photos.size - 1).coerceAtLeast(0)),
+        initialPage = safeInitial,
         pageCount = { photos.size },
     )
-    val currentItem = photos.getOrNull(pagerState.currentPage) ?: photos.first()
+    val safePage = pagerState.currentPage.coerceIn(0, (photos.size - 1).coerceAtLeast(0))
+    val currentItem = photos.getOrNull(safePage) ?: return
     var activePageZoomed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(pagerState.currentPage) {
+    // Only react once the swipe settles — prevents state/list churn during rapid flings.
+    LaunchedEffect(pagerState.settledPage) {
         activePageZoomed = false
         onPageChanged()
-        if (hasMore && pagerState.currentPage >= photos.size - 3) {
+        if (hasMore && pagerState.settledPage >= photos.size - 3) {
             onLoadMore()
         }
     }
@@ -276,32 +285,36 @@ private fun WallpaperPreviewDialog(
                 state = pagerState,
                 beyondViewportPageCount = 1,
                 userScrollEnabled = !activePageZoomed,
-                key = { idx -> photos[idx].id },
+                key = { idx -> photos.getOrNull(idx)?.let { "${it.id}_$idx" } ?: "page_$idx" },
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
-                val pageItem = photos[page]
+                val pageItem = photos.getOrNull(page) ?: return@HorizontalPager
                 val previewUrl = remember(pageItem.src) {
-                    WallpaperUrlBuilder.buildResponsiveUrl(pageItem.src, width = 1440) ?: pageItem.src
+                    WallpaperUrlBuilder.buildResponsiveUrl(pageItem.src, width = 1080) ?: pageItem.src
+                }
+                val imageRequest = remember(previewUrl, context) {
+                    ImageRequest.Builder(context)
+                        .data(previewUrl)
+                        .size(1080, 1920)
+                        .precision(Precision.INEXACT)
+                        .memoryCachePolicy(CachePolicy.ENABLED)
+                        .diskCachePolicy(CachePolicy.ENABLED)
+                        .crossfade(false)
+                        .build()
                 }
                 var scale by remember(pageItem.id) { mutableFloatStateOf(1f) }
                 var offset by remember(pageItem.id) { mutableStateOf(Offset.Zero) }
 
-                // Reset zoom cleanly when user swipes to another photo.
-                LaunchedEffect(pagerState.currentPage) {
-                    if (pagerState.currentPage != page && scale != 1f) {
+                // Reset zoom cleanly only after the pager settles on another photo.
+                LaunchedEffect(pagerState.settledPage) {
+                    if (pagerState.settledPage != page && scale != 1f) {
                         scale = 1f
                         offset = Offset.Zero
                     }
                 }
 
-                LaunchedEffect(scale, pagerState.currentPage) {
-                    if (pagerState.currentPage == page) {
-                        activePageZoomed = scale > 1.01f
-                    }
-                }
-
                 AsyncImage(
-                    model = previewUrl,
+                    model = imageRequest,
                     contentDescription = pageItem.title ?: "Wallpaper preview",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
@@ -312,8 +325,10 @@ private fun WallpaperPreviewDialog(
                                     if (scale > 1.01f) {
                                         scale = 1f
                                         offset = Offset.Zero
+                                        activePageZoomed = false
                                     } else {
                                         scale = 2.5f
+                                        activePageZoomed = true
                                     }
                                 },
                             )
@@ -323,27 +338,34 @@ private fun WallpaperPreviewDialog(
                             // 1-finger horizontal drags at 1x pass straight to HorizontalPager.
                             awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false)
+                                var gestureHandled = false
                                 do {
                                     val event = awaitPointerEvent()
                                     val pressedCount = event.changes.count { it.pressed }
                                     if (pressedCount >= 2 || scale > 1.01f) {
+                                        gestureHandled = true
                                         val zoom = event.calculateZoom()
                                         val pan = event.calculatePan()
-                                        val nextScale = (scale * zoom).coerceIn(1f, 3.5f)
-                                        scale = nextScale
-                                        if (nextScale > 1.01f) {
-                                            val maxX = (size.width * (nextScale - 1f)) / 2f
-                                            val maxY = (size.height * (nextScale - 1f)) / 2f
-                                            offset = Offset(
-                                                x = (offset.x + pan.x).coerceIn(-maxX, maxX),
-                                                y = (offset.y + pan.y).coerceIn(-maxY, maxY),
-                                            )
-                                        } else {
-                                            offset = Offset.Zero
+                                        if (zoom.isFinite() && pan.x.isFinite() && pan.y.isFinite()) {
+                                            val nextScale = (scale * zoom).coerceIn(1f, 3.5f)
+                                            scale = nextScale
+                                            if (nextScale > 1.01f) {
+                                                val maxX = (size.width * (nextScale - 1f)) / 2f
+                                                val maxY = (size.height * (nextScale - 1f)) / 2f
+                                                offset = Offset(
+                                                    x = (offset.x + pan.x).coerceIn(-maxX, maxX),
+                                                    y = (offset.y + pan.y).coerceIn(-maxY, maxY),
+                                                )
+                                            } else {
+                                                offset = Offset.Zero
+                                            }
                                         }
                                         event.changes.forEach { it.consume() }
                                     }
                                 } while (event.changes.any { it.pressed })
+                                if (gestureHandled) {
+                                    activePageZoomed = scale > 1.01f
+                                }
                             }
                         }
                         .graphicsLayer {
@@ -369,7 +391,7 @@ private fun WallpaperPreviewDialog(
                     color = Color.Black.copy(alpha = 0.50f),
                 ) {
                     Text(
-                        text = "${pagerState.currentPage + 1} / ${photos.size}",
+                        text = "${safePage + 1} / ${photos.size}",
                         style = MaterialTheme.typography.labelMedium,
                         color = Color.White,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
