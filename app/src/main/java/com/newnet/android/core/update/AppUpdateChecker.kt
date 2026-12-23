@@ -27,6 +27,7 @@ data class GitHubReleaseResponse(
 data class AvailableAppUpdate(
     val versionTag: String,
     val displayTitle: String,
+    val releaseNotes: String = "",
     val apkUrl: String?,
     val apkFileName: String?,
     val apkSizeBytes: Long,
@@ -84,11 +85,39 @@ object AppUpdateChecker {
         return AvailableAppUpdate(
             versionTag = release.tagName.trim(),
             displayTitle = release.name.ifBlank { release.tagName }.trim(),
+            releaseNotes = formatReleaseNotes(release.body),
             apkUrl = preferredApk?.downloadUrl,
             apkFileName = preferredApk?.name,
             apkSizeBytes = preferredApk?.size ?: 0L,
             releasePageUrl = pageUrl,
         )
+    }
+
+    /**
+     * Cleans GitHub Markdown release notes into concise plain-text lines for the in-app update dialog.
+     */
+    fun formatReleaseNotes(rawBody: String, maxChars: Int = 1200): String {
+        if (rawBody.isBlank()) return ""
+        val cleaned = rawBody
+            .replace("\r\n", "\n")
+            .lineSequence()
+            .map { line ->
+                line.trim()
+                    .replace(Regex("""^#{1,6}\s+"""), "")
+                    .replace(Regex("""^[-*]\s+"""), "• ")
+                    .replace("**", "")
+                    .replace("`", "")
+            }
+            .filter { it.isNotBlank() }
+            .joinToString("\n")
+        return if (cleaned.length <= maxChars) cleaned else cleaned.take(maxChars - 1).trimEnd() + "…"
+    }
+
+    fun formatByteSize(bytes: Long): String {
+        if (bytes <= 0L) return ""
+        val mb = bytes / (1024.0 * 1024.0)
+        return if (mb >= 1.0) String.format(java.util.Locale.US, "%.1f MB", mb)
+        else "${bytes / 1024L} KB"
     }
 
     /**

@@ -59,6 +59,7 @@ import com.newnet.android.service.MediaNotificationListenerService
 import com.newnet.android.ui.components.SectionHeader
 import com.newnet.android.ui.theme.BrandIcons
 import com.newnet.android.ui.theme.ThemeMode
+import com.newnet.android.ui.update.AppUpdateViewModel
 
 /**
  * Minimal Settings screen:
@@ -70,25 +71,19 @@ import com.newnet.android.ui.theme.ThemeMode
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    updateViewModel: AppUpdateViewModel,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val listenerGranted = remember(state) {
         MediaNotificationListenerService.isNotificationAccessEnabled(context)
     }
 
-    LaunchedEffect(state.transient.pendingInstallIntent) {
-        val intent = state.transient.pendingInstallIntent ?: return@LaunchedEffect
-        runCatching {
-            context.startActivity(intent)
-        }
-        viewModel.onInstallIntentLaunched()
-    }
-
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item(key = "scrobble_section_header") {
@@ -201,9 +196,10 @@ fun SettingsScreen(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text("yt-dlp", style = MaterialTheme.typography.titleSmall)
-                            if (state.settings.ytdlpVersion.isNotBlank()) {
+                            val displayYtDlpVer = state.settings.ytdlpVersion.ifBlank { BuildConfig.BUNDLED_YTDLP_VERSION }
+                            if (displayYtDlpVer.isNotBlank()) {
                                 Text(
-                                    text = state.settings.ytdlpVersion,
+                                    text = displayYtDlpVer,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -315,7 +311,7 @@ fun SettingsScreen(
                         Icon(
                             imageVector = Icons.Rounded.SystemUpdate,
                             contentDescription = null,
-                            tint = if (state.transient.availableAppUpdate != null) {
+                            tint = if (updateState.availableUpdate != null) {
                                 MaterialTheme.colorScheme.primary
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -327,8 +323,8 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.titleSmall,
                             )
                             val subtitle = when {
-                                state.transient.appUpdateDownloading -> "Downloading ${(state.transient.appUpdateProgress * 100).toInt()}%"
-                                !state.transient.appUpdateStatus.isNullOrBlank() -> state.transient.appUpdateStatus.orEmpty()
+                                updateState.downloading -> "Downloading ${(updateState.progress * 100).toInt()}%"
+                                !updateState.status.isNullOrBlank() -> updateState.status.orEmpty()
                                 else -> null
                             }
                             if (subtitle != null) {
@@ -341,21 +337,12 @@ fun SettingsScreen(
                         }
 
                         when {
-                            state.transient.appUpdateChecking || state.transient.appUpdateDownloading -> {
+                            updateState.checking || updateState.downloading -> {
                                 LoadingIndicator(modifier = Modifier.size(28.dp))
                             }
-                            state.transient.availableAppUpdate != null -> {
+                            updateState.availableUpdate != null -> {
                                 Button(
-                                    onClick = {
-                                        val update = state.transient.availableAppUpdate
-                                        if (update?.apkUrl != null) {
-                                            viewModel.downloadAndInstallAppUpdate()
-                                        } else if (update != null) {
-                                            runCatching {
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releasePageUrl)))
-                                            }
-                                        }
-                                    },
+                                    onClick = updateViewModel::showDialog,
                                     shapes = ButtonDefaults.shapes(),
                                 ) {
                                     Text("Update")
@@ -363,7 +350,7 @@ fun SettingsScreen(
                             }
                             else -> {
                                 FilledTonalButton(
-                                    onClick = viewModel::checkForAppUpdate,
+                                    onClick = updateViewModel::checkManually,
                                     shapes = ButtonDefaults.shapes(),
                                 ) {
                                     Text("Check")
@@ -372,16 +359,16 @@ fun SettingsScreen(
                         }
                     }
 
-                    if (state.transient.appUpdateDownloading) {
+                    if (updateState.downloading) {
                         LinearWavyProgressIndicator(
-                            progress = { state.transient.appUpdateProgress.coerceIn(0f, 1f) },
+                            progress = { updateState.progress.coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
 
-                    if (!state.transient.appUpdateError.isNullOrBlank()) {
+                    if (!updateState.error.isNullOrBlank()) {
                         Text(
-                            text = state.transient.appUpdateError.orEmpty(),
+                            text = updateState.error.orEmpty(),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.error,
                         )

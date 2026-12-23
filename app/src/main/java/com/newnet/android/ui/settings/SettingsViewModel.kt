@@ -1,15 +1,12 @@
 package com.newnet.android.ui.settings
 
 import android.app.Application
-import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.newnet.android.NewNetApplication
-import com.newnet.android.core.update.AvailableAppUpdate
 import com.newnet.android.data.local.AppSettings
 import com.newnet.android.data.local.ProviderCredentialsStatus
 import com.newnet.android.data.network.ApiResult
-import com.newnet.android.data.network.UpdateCheckResult
 import com.newnet.android.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,13 +26,6 @@ data class SettingsTransientState(
     val ytdlpError: String? = null,
     val showLastFmDialog: Boolean = false,
     val showListenBrainzDialog: Boolean = false,
-    val appUpdateChecking: Boolean = false,
-    val appUpdateDownloading: Boolean = false,
-    val appUpdateProgress: Float = 0f,
-    val appUpdateStatus: String? = null,
-    val appUpdateError: String? = null,
-    val availableAppUpdate: AvailableAppUpdate? = null,
-    val pendingInstallIntent: Intent? = null,
 )
 
 data class SettingsUiState(
@@ -232,70 +222,5 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     )
                 }
         }
-    }
-
-    fun checkForAppUpdate() {
-        if (transient.value.appUpdateChecking || transient.value.appUpdateDownloading) return
-        viewModelScope.launch {
-            transient.value = transient.value.copy(
-                appUpdateChecking = true,
-                appUpdateError = null,
-                appUpdateStatus = null,
-            )
-            when (val res = app.appUpdateClient.checkForUpdate()) {
-                is UpdateCheckResult.UpdateAvailable -> {
-                    transient.value = transient.value.copy(
-                        appUpdateChecking = false,
-                        availableAppUpdate = res.update,
-                        appUpdateStatus = "${res.update.versionTag} available",
-                        appUpdateError = null,
-                    )
-                }
-                is UpdateCheckResult.UpToDate -> {
-                    transient.value = transient.value.copy(
-                        appUpdateChecking = false,
-                        availableAppUpdate = null,
-                        appUpdateStatus = "Up to date",
-                        appUpdateError = null,
-                    )
-                }
-                is UpdateCheckResult.Failure -> {
-                    transient.value = transient.value.copy(
-                        appUpdateChecking = false,
-                        appUpdateError = res.message,
-                    )
-                }
-            }
-        }
-    }
-
-    fun downloadAndInstallAppUpdate() {
-        val update = transient.value.availableAppUpdate ?: return
-        if (transient.value.appUpdateDownloading) return
-        viewModelScope.launch {
-            transient.value = transient.value.copy(
-                appUpdateDownloading = true,
-                appUpdateProgress = 0f,
-                appUpdateError = null,
-            )
-            app.appUpdateClient.downloadAndBuildInstallIntent(update) { progress ->
-                transient.value = transient.value.copy(appUpdateProgress = progress)
-            }.onSuccess { installIntent ->
-                transient.value = transient.value.copy(
-                    appUpdateDownloading = false,
-                    appUpdateProgress = 1f,
-                    pendingInstallIntent = installIntent,
-                )
-            }.onFailure { err ->
-                transient.value = transient.value.copy(
-                    appUpdateDownloading = false,
-                    appUpdateError = err.message ?: "Download failed",
-                )
-            }
-        }
-    }
-
-    fun onInstallIntentLaunched() {
-        transient.value = transient.value.copy(pendingInstallIntent = null)
     }
 }

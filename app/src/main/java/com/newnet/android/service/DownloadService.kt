@@ -24,7 +24,7 @@ import com.newnet.android.core.download.DownloadSpec
 import com.newnet.android.core.download.SealDownloadOptions
 import com.newnet.android.core.download.TrimRange
 import com.newnet.android.data.repository.PersistedSealOptions
-import com.yausername.ffmpeg.FFmpeg
+import com.newnet.android.data.repository.YtDlpInitializer
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CoroutineScope
@@ -44,9 +44,6 @@ class DownloadService : Service() {
     private val dao by lazy { (application as NewNetApplication).database.downloadDao() }
     private val notificationManager by lazy { getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager }
     private val json = Json { ignoreUnknownKeys = true }
-
-    @Volatile
-    private var ytdlpInitialized = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -226,13 +223,7 @@ class DownloadService : Service() {
     }
 
     private fun ensureYtDlpInitialized() {
-        if (ytdlpInitialized) return
-        synchronized(this) {
-            if (ytdlpInitialized) return
-            YoutubeDL.getInstance().init(applicationContext)
-            runCatching { FFmpeg.getInstance().init(applicationContext) }
-            ytdlpInitialized = true
-        }
+        YtDlpInitializer.ensureReady(applicationContext)
     }
 
     private fun exportToMediaStore(file: File, format: DownloadFormat): Uri? {

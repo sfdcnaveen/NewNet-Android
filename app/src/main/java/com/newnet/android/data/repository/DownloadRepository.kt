@@ -16,7 +16,6 @@ import com.newnet.android.data.local.CommandTemplateEntity
 import com.newnet.android.data.local.DownloadEntity
 import com.newnet.android.data.local.NewNetDatabase
 import com.newnet.android.service.DownloadService
-import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.Dispatchers
@@ -131,8 +130,7 @@ class DownloadRepository(
             return@withContext Result.failure(IllegalArgumentException("Enter a valid HTTPS URL"))
         }
         runCatching {
-            YoutubeDL.getInstance().init(context)
-            runCatching { FFmpeg.getInstance().init(context) }
+            YtDlpInitializer.ensureReady(context)
             val request = YoutubeDLRequest(cleanUrl).apply {
                 addOption("--flat-playlist")
                 addOption("--dump-single-json")
@@ -239,7 +237,7 @@ class DownloadRepository(
             return@withContext Result.failure(IllegalArgumentException("Untrusted update channel"))
         }
         runCatching {
-            YoutubeDL.getInstance().init(context)
+            YtDlpInitializer.ensureReady(context)
             val updateChannel = if (channel == "nightly") {
                 YoutubeDL.UpdateChannel.NIGHTLY
             } else {

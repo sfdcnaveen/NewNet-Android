@@ -58,4 +58,13 @@ class AppUpdateCheckerTest {
         assertFalse(AppUpdateChecker.isTrustedUpdateUrl("https://evil.example/NewNet-arm64-v8a.apk"))
         assertTrue(AppUpdateChecker.isTrustedUpdateUrl("https://objects.githubusercontent.com/some/path.apk"))
     }
+
+    @Test
+    fun formatsReleaseNotesAndDateVersions() {
+        val raw = "## Changes\n- **Fixed** share crash\n* Updated `yt-dlp`\n"
+        assertEquals("Changes\n• Fixed share crash\n• Updated yt-dlp", AppUpdateChecker.formatReleaseNotes(raw))
+        assertTrue(AppUpdateChecker.isNewerVersion("2026.12.12", "2025.11.12"))
+        assertFalse(AppUpdateChecker.isNewerVersion("2026.12.12", "2026.12.12"))
+        assertEquals("12.5 MB", AppUpdateChecker.formatByteSize(13_107_200L))
+    }
 }

@@ -6,6 +6,12 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val bundledYtDlpVersion: String = file("ytdlp-version.txt")
+    .takeIf { it.exists() }
+    ?.readText()
+    ?.trim()
+    .orEmpty()
+
 android {
     namespace = "com.newnet.android"
     compileSdk = 36
@@ -14,8 +20,9 @@ android {
         applicationId = "com.newnet.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.2.0"
+        buildConfigField("String", "BUNDLED_YTDLP_VERSION", "\"$bundledYtDlpVersion\"")
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")

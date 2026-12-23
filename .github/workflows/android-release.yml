@@ -22,6 +22,14 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Verify latest yt-dlp is bundled
+        run: |
+          if [[ "${{ github.event_name }}" == "push" && "${{ startsWith(github.ref, 'refs/tags/') }}" == "true" ]]; then
+            ./scripts/update_ytdlp_bundle.sh
+          else
+            ./scripts/update_ytdlp_bundle.sh --check || echo "::warning::Bundled yt-dlp is behind upstream latest."
+          fi
+
       - name: Run unit tests
         run: ./gradlew test --no-daemon
 

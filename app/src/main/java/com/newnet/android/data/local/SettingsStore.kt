@@ -21,6 +21,7 @@ data class AppSettings(
     val keepAwakeEnabled: Boolean = false,
     val ytdlpVersion: String = "",
     val lastNotifiedUpdateTag: String = "",
+    val skippedUpdateTag: String = "",
 )
 
 class SettingsStore(private val context: Context) {
@@ -33,6 +34,7 @@ class SettingsStore(private val context: Context) {
         val KEEP_AWAKE_ENABLED = booleanPreferencesKey("keep_awake_enabled")
         val YTDLP_VERSION = stringPreferencesKey("ytdlp_version")
         val LAST_NOTIFIED_UPDATE_TAG = stringPreferencesKey("last_notified_update_tag")
+        val SKIPPED_UPDATE_TAG = stringPreferencesKey("skipped_update_tag")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
@@ -46,6 +48,7 @@ class SettingsStore(private val context: Context) {
             keepAwakeEnabled = prefs[Keys.KEEP_AWAKE_ENABLED] ?: false,
             ytdlpVersion = prefs[Keys.YTDLP_VERSION] ?: "",
             lastNotifiedUpdateTag = prefs[Keys.LAST_NOTIFIED_UPDATE_TAG] ?: "",
+            skippedUpdateTag = prefs[Keys.SKIPPED_UPDATE_TAG] ?: "",
         )
     }
 
@@ -75,5 +78,9 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setLastNotifiedUpdateTag(tag: String) {
         context.settingsDataStore.edit { it[Keys.LAST_NOTIFIED_UPDATE_TAG] = tag }
+    }
+
+    suspend fun setSkippedUpdateTag(tag: String) {
+        context.settingsDataStore.edit { it[Keys.SKIPPED_UPDATE_TAG] = tag }
     }
 }

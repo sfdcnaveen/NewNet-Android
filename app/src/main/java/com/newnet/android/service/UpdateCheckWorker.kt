@@ -37,8 +37,8 @@ class UpdateCheckWorker(
         val result = app.appUpdateClient.checkForUpdate()
         if (result is UpdateCheckResult.UpdateAvailable) {
             val tag = result.update.versionTag
-            val lastNotified = app.settingsStore.settings.first().lastNotifiedUpdateTag
-            if (tag != lastNotified) {
+            val currentSettings = app.settingsStore.settings.first()
+            if (tag != currentSettings.lastNotifiedUpdateTag && tag != currentSettings.skippedUpdateTag) {
                 app.settingsStore.setLastNotifiedUpdateTag(tag)
                 postUpdateNotification(applicationContext, tag)
             }
@@ -59,7 +59,7 @@ class UpdateCheckWorker(
             context,
             NOTIFICATION_ID,
             Intent(context, MainActivity::class.java).apply {
-                putExtra(MainActivity.EXTRA_OPEN_SETTINGS, true)
+                putExtra(MainActivity.EXTRA_SHOW_UPDATE_DIALOG, true)
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,

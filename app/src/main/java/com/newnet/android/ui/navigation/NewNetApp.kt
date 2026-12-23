@@ -1,7 +1,30 @@
 package com.newnet.android.ui.navigation
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Download
@@ -14,14 +37,18 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.FloatingToolbarExitDirection
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -29,11 +56,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -46,6 +86,9 @@ import com.newnet.android.ui.network.NetworkScreen
 import com.newnet.android.ui.network.NetworkViewModel
 import com.newnet.android.ui.settings.SettingsScreen
 import com.newnet.android.ui.settings.SettingsViewModel
+import com.newnet.android.ui.theme.LocalReducedMotion
+import com.newnet.android.ui.update.AppUpdateViewModel
+import com.newnet.android.ui.update.UpdateAvailableDialog
 import com.newnet.android.ui.wallpapers.WallpaperViewModel
 import com.newnet.android.ui.wallpapers.WallpapersScreen
 
@@ -69,14 +112,20 @@ fun NewNetApp(
     onSharedUrlConsumed: () -> Unit,
     openSettingsRequest: Boolean,
     onOpenSettingsConsumed: () -> Unit,
+    showUpdateDialogRequest: Boolean,
+    onShowUpdateDialogConsumed: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val reducedMotion = LocalReducedMotion.current
     val navController = rememberNavController()
     val musicViewModel: MusicViewModel = viewModel()
     val downloadsViewModel: DownloadsViewModel = viewModel()
     val networkViewModel: NetworkViewModel = viewModel()
     val wallpaperViewModel: WallpaperViewModel = viewModel()
     val settingsViewModel: SettingsViewModel = viewModel()
+    val updateViewModel: AppUpdateViewModel = viewModel()
+    val updateState by updateViewModel.state.collectAsStateWithLifecycle()
 
     val backStack by navController.currentBackStackEntryAsState()
     val initialStartRoute = remember {
@@ -84,7 +133,29 @@ fun NewNetApp(
     }
     val currentRoute = backStack?.destination?.route ?: initialStartRoute
     val isSettings = currentRoute == ROUTE_SETTINGS
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val topBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val toolbarScrollBehavior = FloatingToolbarDefaults.exitAlwaysScrollBehavior(
+        exitDirection = FloatingToolbarExitDirection.Bottom,
+    )
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+    // Silent update check on cold start (pops dialog automatically if a newer version exists).
+    LaunchedEffect(Unit) {
+        updateViewModel.checkOnLaunchIfNeeded(forceShowDialog = false)
+    }
+
+    LaunchedEffect(showUpdateDialogRequest) {
+        if (showUpdateDialogRequest) {
+            updateViewModel.checkOnLaunchIfNeeded(forceShowDialog = true)
+            onShowUpdateDialogConsumed()
+        }
+    }
+
+    LaunchedEffect(updateState.pendingInstallIntent) {
+        val intent = updateState.pendingInstallIntent ?: return@LaunchedEffect
+        runCatching { context.startActivity(intent) }
+        updateViewModel.onInstallIntentLaunched()
+    }
 
     // Wait until the NavHost has composed its backStack (graph is guaranteed ready) before navigating.
     LaunchedEffect(sharedUrl, backStack != null) {
@@ -117,7 +188,11 @@ fun NewNetApp(
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
+            .nestedScroll(topBarScrollBehavior.nestedScrollConnection)
+            .let { mod ->
+                if (!isSettings && !reducedMotion) mod.nestedScroll(toolbarScrollBehavior) else mod
+            },
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             val title = when (currentRoute) {
                 TopDestination.NETWORK.route -> "Network"
@@ -138,7 +213,7 @@ fun NewNetApp(
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                         }
                     },
-                    scrollBehavior = scrollBehavior,
+                    scrollBehavior = topBarScrollBehavior,
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -152,10 +227,18 @@ fun NewNetApp(
                             onClick = { navController.navigate(ROUTE_SETTINGS) },
                             shapes = IconButtonDefaults.shapes(),
                         ) {
-                            Icon(Icons.Outlined.Settings, contentDescription = "Settings")
+                            BadgedBox(
+                                badge = {
+                                    if (updateState.availableUpdate != null) {
+                                        Badge(containerColor = MaterialTheme.colorScheme.primary)
+                                    }
+                                },
+                            ) {
+                                Icon(Icons.Outlined.Settings, contentDescription = "Settings")
+                            }
                         }
                     },
-                    scrollBehavior = scrollBehavior,
+                    scrollBehavior = topBarScrollBehavior,
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -163,64 +246,175 @@ fun NewNetApp(
                 )
             }
         },
-        bottomBar = {
-            if (!isSettings) {
-                ShortNavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ) {
-                    TopDestination.entries.forEach { dest ->
-                        val selected = currentRoute == dest.route
-                        ShortNavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                navController.navigate(dest.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                    contentDescription = null,
-                                )
-                            },
-                            label = { Text(dest.label) },
-                        )
-                    }
-                }
-            }
-        },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = initialStartRoute,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(top = innerPadding.calculateTopPadding()),
         ) {
-            composable(TopDestination.NETWORK.route) {
-                NetworkScreen(
-                    viewModel = networkViewModel,
-                    onRequestNotificationPermission = onRequestNotificationPermission,
+            NavHost(
+                navController = navController,
+                startDestination = initialStartRoute,
+                modifier = Modifier.fillMaxSize(),
+                enterTransition = {
+                    if (reducedMotion) fadeIn() else fadeIn() + scaleIn(initialScale = 0.97f)
+                },
+                exitTransition = {
+                    if (reducedMotion) fadeOut() else fadeOut() + scaleOut(targetScale = 0.985f)
+                },
+            ) {
+                composable(TopDestination.NETWORK.route) {
+                    NetworkScreen(
+                        viewModel = networkViewModel,
+                        onRequestNotificationPermission = onRequestNotificationPermission,
+                    )
+                }
+                composable(TopDestination.DOWNLOADS.route) {
+                    DownloadsScreen(viewModel = downloadsViewModel)
+                }
+                composable(TopDestination.MUSIC.route) {
+                    MusicScreen(
+                        viewModel = musicViewModel,
+                        onOpenSettings = { navController.navigate(ROUTE_SETTINGS) },
+                    )
+                }
+                composable(TopDestination.WALLPAPERS.route) {
+                    WallpapersScreen(viewModel = wallpaperViewModel)
+                }
+                composable(ROUTE_SETTINGS) {
+                    SettingsScreen(
+                        viewModel = settingsViewModel,
+                        updateViewModel = updateViewModel,
+                    )
+                }
+            }
+
+            // Shiori-inspired M3 Expressive floating bottom toolbar overlay.
+            AnimatedVisibility(
+                visible = !isSettings && !imeVisible,
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+            ) {
+                FloatingNavToolbar(
+                    currentRoute = currentRoute,
+                    scrollBehavior = if (reducedMotion) null else toolbarScrollBehavior,
+                    onNavigate = { dest ->
+                        runCatching {
+                            navController.navigate(dest.route) {
+                                popUpTo(initialStartRoute) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    },
                 )
             }
-            composable(TopDestination.DOWNLOADS.route) {
-                DownloadsScreen(viewModel = downloadsViewModel)
-            }
-            composable(TopDestination.MUSIC.route) {
-                MusicScreen(
-                    viewModel = musicViewModel,
-                    onOpenSettings = { navController.navigate(ROUTE_SETTINGS) },
+        }
+    }
+
+    if (updateState.showDialog && updateState.availableUpdate != null) {
+        val update = updateState.availableUpdate!!
+        UpdateAvailableDialog(
+            update = update,
+            downloading = updateState.downloading,
+            progress = updateState.progress,
+            errorMessage = updateState.error,
+            onUpdate = {
+                if (update.apkUrl != null) {
+                    updateViewModel.downloadAndInstall()
+                } else {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releasePageUrl)))
+                    }
+                }
+            },
+            onLater = updateViewModel::dismissDialog,
+            onSkip = updateViewModel::skipCurrentVersion,
+        )
+    }
+}
+
+@Composable
+private fun FloatingNavToolbar(
+    currentRoute: String,
+    scrollBehavior: androidx.compose.material3.FloatingToolbarScrollBehavior?,
+    onNavigate: (TopDestination) -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    val scheme = MaterialTheme.colorScheme
+
+    HorizontalFloatingToolbar(
+        expanded = true,
+        scrollBehavior = scrollBehavior,
+        expandedShadowElevation = 6.dp,
+        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
+            toolbarContainerColor = scheme.surfaceContainerHigh,
+            toolbarContentColor = scheme.onSurfaceVariant,
+        ),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TopDestination.entries.forEach { dest ->
+                val isSelected = currentRoute == dest.route
+                val containerColor by animateColorAsState(
+                    targetValue = if (isSelected) scheme.primaryContainer else Color.Transparent,
+                    label = "toolbar_pill_bg",
                 )
-            }
-            composable(TopDestination.WALLPAPERS.route) {
-                WallpapersScreen(viewModel = wallpaperViewModel)
-            }
-            composable(ROUTE_SETTINGS) {
-                SettingsScreen(viewModel = settingsViewModel)
+                val contentColor by animateColorAsState(
+                    targetValue = if (isSelected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                    label = "toolbar_pill_fg",
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = containerColor,
+                    modifier = Modifier
+                        .height(48.dp)
+                        .clip(CircleShape)
+                        .semantics {
+                            this.selected = isSelected
+                            contentDescription = dest.label
+                        }
+                        .clickable(
+                            role = Role.Tab,
+                            onClick = {
+                                if (!isSelected) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onNavigate(dest)
+                                }
+                            },
+                        )
+                        .animateContentSize(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = if (isSelected) 16.dp else 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isSelected) dest.selectedIcon else dest.unselectedIcon,
+                            contentDescription = null,
+                            tint = contentColor,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        if (isSelected) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = dest.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = contentColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
