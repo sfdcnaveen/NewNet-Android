@@ -41,7 +41,16 @@ data class DownloadsFormState(
     val fetchedInfo: MediaInfoSummary? = null,
     val errorMessage: String? = null,
     val infoMessage: String? = null,
+    val showInstallYtDlpDialog: Boolean = false,
+    val isInstallingYtDlp: Boolean = false,
+    val installYtDlpProgress: Float = 0f,
+    val installYtDlpError: String? = null,
 )
+
+private enum class PendingYtDlpAction {
+    DOWNLOAD,
+    INFO,
+}
 
 data class DownloadsUiState(
     val form: DownloadsFormState = DownloadsFormState(),
@@ -52,6 +61,7 @@ data class DownloadsUiState(
 class DownloadsViewModel(application: Application) : AndroidViewModel(application) {
     private val repo = (application as NewNetApplication).downloadRepository
     private val formState = MutableStateFlow(DownloadsFormState())
+    private var pendingAction: PendingYtDlpAction? = null
 
     val uiState: StateFlow<DownloadsUiState> = combine(
         formState,
@@ -145,9 +155,62 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
         opts.copy(sponsorBlockCategories = current.joinToString(","))
     }
 
+    fun dismissInstallYtDlpDialog() {
+        if (formState.value.isInstallingYtDlp) return
+        pendingAction = null
+        formState.value = formState.value.copy(
+            showInstallYtDlpDialog = false,
+            installYtDlpError = null,
+            installYtDlpProgress = 0f,
+        )
+    }
+
+    fun installYtDlpAndContinue() {
+        if (formState.value.isInstallingYtDlp) return
+        viewModelScope.launch {
+            formState.value = formState.value.copy(
+                isInstallingYtDlp = true,
+                installYtDlpProgress = 0f,
+                installYtDlpError = null,
+            )
+            repo.installYtDlp { progress ->
+                formState.value = formState.value.copy(installYtDlpProgress = progress)
+            }.onSuccess { version ->
+                val action = pendingAction
+                pendingAction = null
+                formState.value = formState.value.copy(
+                    isInstallingYtDlp = false,
+                    showInstallYtDlpDialog = false,
+                    installYtDlpProgress = 1f,
+                    installYtDlpError = null,
+                    infoMessage = "yt-dlp $version installed",
+                )
+                when (action) {
+                    PendingYtDlpAction.DOWNLOAD -> startDownload()
+                    PendingYtDlpAction.INFO -> fetchMediaInfo()
+                    null -> Unit
+                }
+            }.onFailure { err ->
+                formState.value = formState.value.copy(
+                    isInstallingYtDlp = false,
+                    installYtDlpError = err.message ?: "Install failed",
+                )
+            }
+        }
+    }
+
     fun fetchMediaInfo() {
         val url = formState.value.urlInput.trim()
         if (url.isEmpty()) return
+        if (!repo.isYtDlpInstalled()) {
+            pendingAction = PendingYtDlpAction.INFO
+            formState.value = formState.value.copy(
+                showInstallYtDlpDialog = true,
+                installYtDlpError = null,
+                errorMessage = null,
+            )
+            return
+        }
         viewModelScope.launch {
             formState.value = formState.value.copy(isFetchingInfo = true, errorMessage = null, infoMessage = null)
             repo.fetchMediaInfo(url)
@@ -187,6 +250,16 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun startDownload() {
         val form = formState.value
+        if (form.urlInput.isBlank()) return
+        if (!repo.isYtDlpInstalled()) {
+            pendingAction = PendingYtDlpAction.DOWNLOAD
+            formState.value = form.copy(
+                showInstallYtDlpDialog = true,
+                installYtDlpError = null,
+                errorMessage = null,
+            )
+            return
+        }
         val trimRange = when (form.trimPreset) {
             TrimPreset.FULL -> TrimRange.FULL
             TrimPreset.FIRST_30S -> TrimRange.FIRST_30S

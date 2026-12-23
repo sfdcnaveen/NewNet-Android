@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.FloatingToolbarExitDirection
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -110,6 +111,7 @@ private const val ROUTE_SETTINGS = "settings"
 @Composable
 fun NewNetApp(
     enabledTabs: Set<String>,
+    tabOrder: List<String>,
     sharedUrl: String?,
     onSharedUrlConsumed: () -> Unit,
     openSettingsRequest: Boolean,
@@ -129,15 +131,15 @@ fun NewNetApp(
     val updateViewModel: AppUpdateViewModel = viewModel()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
 
-    val visibleDestinations = remember(enabledTabs) {
-        val ordered = TabVisibility.orderedEnabled(enabledTabs)
+    val visibleDestinations = remember(enabledTabs, tabOrder) {
+        val ordered = TabVisibility.orderedEnabled(enabledTabs, tabOrder)
         ordered.mapNotNull { route -> TopDestination.entries.firstOrNull { it.route == route } }
             .ifEmpty { TopDestination.entries }
     }
 
     val backStack by navController.currentBackStackEntryAsState()
     val initialStartRoute = remember {
-        TabVisibility.resolveStartRoute(enabledTabs, hasSharedUrl = !sharedUrl.isNullOrBlank())
+        TabVisibility.resolveStartRoute(enabledTabs, hasSharedUrl = !sharedUrl.isNullOrBlank(), order = tabOrder)
     }
     val currentRoute = backStack?.destination?.route ?: initialStartRoute
     val isSettings = currentRoute == ROUTE_SETTINGS
@@ -309,6 +311,41 @@ fun NewNetApp(
                         viewModel = settingsViewModel,
                         updateViewModel = updateViewModel,
                     )
+                }
+            }
+
+            // Subtle non-blocking background update pill when dialog is hidden during download.
+            AnimatedVisibility(
+                visible = updateState.downloading && !updateState.showDialog,
+                enter = slideInVertically { -it } + fadeIn(),
+                exit = slideOutVertically { -it } + fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 8.dp),
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { updateViewModel.showDialog() },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularWavyProgressIndicator(
+                            progress = { updateState.progress.coerceIn(0f, 1f) },
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = "Updating ${(updateState.progress * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
                 }
             }
 

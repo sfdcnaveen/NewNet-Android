@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Language
@@ -34,6 +36,7 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -203,10 +206,17 @@ fun SettingsScreen(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text("yt-dlp", style = MaterialTheme.typography.titleSmall)
-                            val displayYtDlpVer = state.settings.ytdlpVersion.ifBlank { BuildConfig.BUNDLED_YTDLP_VERSION }
-                            if (displayYtDlpVer.isNotBlank()) {
+                            val ytdlpInstalled = remember(state.settings.ytdlpVersion, state.transient.ytdlpBusy) {
+                                com.newnet.android.data.repository.YtDlpInitializer.isInstalled(context)
+                            }
+                            val sub = when {
+                                state.settings.ytdlpVersion.isNotBlank() && ytdlpInstalled -> state.settings.ytdlpVersion
+                                !ytdlpInstalled -> "Not installed"
+                                else -> null
+                            }
+                            if (sub != null) {
                                 Text(
-                                    text = displayYtDlpVer,
+                                    text = sub,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -215,11 +225,14 @@ fun SettingsScreen(
                         if (state.transient.ytdlpBusy) {
                             LoadingIndicator(modifier = Modifier.size(28.dp))
                         } else {
+                            val ytdlpInstalled = remember(state.settings.ytdlpVersion, state.transient.ytdlpBusy) {
+                                com.newnet.android.data.repository.YtDlpInitializer.isInstalled(context)
+                            }
                             FilledTonalButton(
                                 onClick = viewModel::updateYtDlp,
                                 shapes = ButtonDefaults.shapes(),
                             ) {
-                                Text("Update")
+                                Text(if (ytdlpInstalled) "Update" else "Install")
                             }
                         }
                     }
@@ -301,27 +314,29 @@ fun SettingsScreen(
         }
 
         item(key = "tabs_card") {
-            val tabItems = listOf(
-                Triple(TabVisibility.ROUTE_NETWORK, "Network", Icons.Rounded.Speed),
-                Triple(TabVisibility.ROUTE_DOWNLOADS, "Downloads", Icons.Rounded.Download),
-                Triple(TabVisibility.ROUTE_MUSIC, "Music", Icons.Rounded.MusicNote),
-                Triple(TabVisibility.ROUTE_WALLPAPERS, "Wallpapers", Icons.Rounded.Wallpaper),
+            val metaByRoute = mapOf(
+                TabVisibility.ROUTE_NETWORK to ("Network" to Icons.Rounded.Speed),
+                TabVisibility.ROUTE_DOWNLOADS to ("Downloads" to Icons.Rounded.Download),
+                TabVisibility.ROUTE_MUSIC to ("Music" to Icons.Rounded.MusicNote),
+                TabVisibility.ROUTE_WALLPAPERS to ("Wallpapers" to Icons.Rounded.Wallpaper),
             )
+            val orderedRoutes = TabVisibility.sanitizeOrder(state.settings.tabOrder)
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column {
-                    tabItems.forEachIndexed { index, (route, label, icon) ->
+                    orderedRoutes.forEachIndexed { index, route ->
+                        val (label, icon) = metaByRoute[route] ?: return@forEachIndexed
                         val isEnabled = route in state.settings.enabledTabs
                         val canToggle = TabVisibility.canDisable(state.settings.enabledTabs, route)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Icon(
                                 imageVector = icon,
@@ -333,14 +348,38 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.weight(1f),
                             )
+                            IconButton(
+                                onClick = { viewModel.moveTabUp(route) },
+                                enabled = index > 0,
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ArrowUpward,
+                                    contentDescription = "Move $label up",
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            IconButton(
+                                onClick = { viewModel.moveTabDown(route) },
+                                enabled = index < orderedRoutes.lastIndex,
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ArrowDownward,
+                                    contentDescription = "Move $label down",
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                             Switch(
                                 checked = isEnabled,
                                 enabled = canToggle,
                                 onCheckedChange = { viewModel.toggleTab(route) },
-                                modifier = Modifier.semantics { contentDescription = "$label tab" },
+                                modifier = Modifier
+                                    .padding(end = 4.dp)
+                                    .semantics { contentDescription = "$label tab" },
                             )
                         }
-                        if (index < tabItems.lastIndex) {
+                        if (index < orderedRoutes.lastIndex) {
                             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                         }
                     }

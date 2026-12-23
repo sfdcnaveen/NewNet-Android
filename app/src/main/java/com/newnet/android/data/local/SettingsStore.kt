@@ -25,6 +25,7 @@ data class AppSettings(
     val lastNotifiedUpdateTag: String = "",
     val skippedUpdateTag: String = "",
     val enabledTabs: Set<String> = TabVisibility.DEFAULT_ENABLED,
+    val tabOrder: List<String> = TabVisibility.ORDERED_ROUTES,
 )
 
 class SettingsStore(private val context: Context) {
@@ -39,6 +40,7 @@ class SettingsStore(private val context: Context) {
         val LAST_NOTIFIED_UPDATE_TAG = stringPreferencesKey("last_notified_update_tag")
         val SKIPPED_UPDATE_TAG = stringPreferencesKey("skipped_update_tag")
         val ENABLED_TABS = stringSetPreferencesKey("enabled_tabs")
+        val TAB_ORDER = stringPreferencesKey("tab_order")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
@@ -54,6 +56,9 @@ class SettingsStore(private val context: Context) {
             lastNotifiedUpdateTag = prefs[Keys.LAST_NOTIFIED_UPDATE_TAG] ?: "",
             skippedUpdateTag = prefs[Keys.SKIPPED_UPDATE_TAG] ?: "",
             enabledTabs = TabVisibility.sanitize(prefs[Keys.ENABLED_TABS] ?: TabVisibility.DEFAULT_ENABLED),
+            tabOrder = TabVisibility.sanitizeOrder(
+                prefs[Keys.TAB_ORDER]?.split(',')?.map { it.trim() }.orEmpty(),
+            ),
         )
     }
 
@@ -91,5 +96,11 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setEnabledTabs(tabs: Set<String>) {
         context.settingsDataStore.edit { it[Keys.ENABLED_TABS] = TabVisibility.sanitize(tabs) }
+    }
+
+    suspend fun setTabOrder(order: List<String>) {
+        context.settingsDataStore.edit {
+            it[Keys.TAB_ORDER] = TabVisibility.sanitizeOrder(order).joinToString(",")
+        }
     }
 }

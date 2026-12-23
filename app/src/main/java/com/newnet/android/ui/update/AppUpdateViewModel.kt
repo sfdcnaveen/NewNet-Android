@@ -104,7 +104,6 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun dismissDialog() {
-        if (_state.value.downloading) return
         _state.value = _state.value.copy(showDialog = false)
     }
 

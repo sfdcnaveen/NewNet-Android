@@ -41,17 +41,49 @@ object TabVisibility {
         return current
     }
 
-    fun resolveStartRoute(enabled: Set<String>, hasSharedUrl: Boolean): String {
+    fun sanitizeOrder(raw: List<String>): List<String> {
+        val seen = LinkedHashSet<String>()
+        raw.forEach { if (it in ORDERED_ROUTES) seen.add(it) }
+        ORDERED_ROUTES.forEach { seen.add(it) }
+        return seen.toList()
+    }
+
+    fun moveUp(order: List<String>, route: String): List<String> {
+        val current = sanitizeOrder(order).toMutableList()
+        val idx = current.indexOf(route)
+        if (idx <= 0) return current
+        current[idx] = current[idx - 1]
+        current[idx - 1] = route
+        return current
+    }
+
+    fun moveDown(order: List<String>, route: String): List<String> {
+        val current = sanitizeOrder(order).toMutableList()
+        val idx = current.indexOf(route)
+        if (idx < 0 || idx >= current.lastIndex) return current
+        current[idx] = current[idx + 1]
+        current[idx + 1] = route
+        return current
+    }
+
+    fun resolveStartRoute(
+        enabled: Set<String>,
+        hasSharedUrl: Boolean,
+        order: List<String> = ORDERED_ROUTES,
+    ): String {
         if (hasSharedUrl) return ROUTE_DOWNLOADS
         val current = sanitize(enabled)
         return when {
             ROUTE_MUSIC in current -> ROUTE_MUSIC
-            else -> ORDERED_ROUTES.first { it in current }
+            else -> sanitizeOrder(order).first { it in current }
         }
     }
 
-    fun orderedEnabled(enabled: Set<String>): List<String> {
+    fun orderedEnabled(
+        enabled: Set<String>,
+        order: List<String> = ORDERED_ROUTES,
+    ): List<String> {
         val current = sanitize(enabled)
-        return ORDERED_ROUTES.filter { it in current }
+        return sanitizeOrder(order).filter { it in current }
     }
 }

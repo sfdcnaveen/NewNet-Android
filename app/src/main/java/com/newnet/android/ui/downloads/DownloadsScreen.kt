@@ -570,6 +570,82 @@ fun DownloadsScreen(
             onSave = viewModel::saveTemplate,
         )
     }
+
+    if (form.showInstallYtDlpDialog) {
+        InstallYtDlpDialog(
+            installing = form.isInstallingYtDlp,
+            progress = form.installYtDlpProgress,
+            errorMessage = form.installYtDlpError,
+            onInstall = viewModel::installYtDlpAndContinue,
+            onDismiss = viewModel::dismissInstallYtDlpDialog,
+        )
+    }
+}
+
+@Composable
+private fun InstallYtDlpDialog(
+    installing: Boolean,
+    progress: Float,
+    errorMessage: String?,
+    onInstall: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { if (!installing) onDismiss() },
+        shape = RoundedCornerShape(28.dp),
+        icon = {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Download,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
+        },
+        title = { Text("Install yt-dlp", style = MaterialTheme.typography.headlineSmall) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Download yt-dlp (~3 MB) to enable media downloads.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (installing) {
+                    LinearWavyProgressIndicator(
+                        progress = { progress.coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = "Installing ${(progress * 100).toInt()}%",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (!errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = errorMessage,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onInstall, enabled = !installing) {
+                Text(if (installing) "Installing…" else "Install")
+            }
+        },
+        dismissButton = {
+            if (!installing) {
+                TextButton(onClick = onDismiss) { Text("Not now") }
+            }
+        },
+    )
 }
 
 @Composable

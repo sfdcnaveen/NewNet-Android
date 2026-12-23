@@ -41,7 +41,11 @@ class AppUpdateClient(
                     return@withContext UpdateCheckResult.Failure("HTTP ${response.code}")
                 }
                 val body = response.body.string()
-                val update = AppUpdateChecker.parseAndCompare(body, BuildConfig.VERSION_NAME)
+                val update = AppUpdateChecker.parseAndCompare(
+                    body,
+                    BuildConfig.VERSION_NAME,
+                    android.os.Build.SUPPORTED_ABIS.toList(),
+                )
                 if (update != null) {
                     UpdateCheckResult.UpdateAvailable(update)
                 } else {

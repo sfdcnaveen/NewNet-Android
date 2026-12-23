@@ -67,4 +67,33 @@ class AppUpdateCheckerTest {
         assertFalse(AppUpdateChecker.isNewerVersion("2026.12.12", "2026.12.12"))
         assertEquals("12.5 MB", AppUpdateChecker.formatByteSize(13_107_200L))
     }
+
+    @Test
+    fun selectsMatchingAbiSplitApk() {
+        val raw = """
+            {
+              "tag_name": "V0.2.2",
+              "name": "NewNet V0.2.2",
+              "draft": false,
+              "prerelease": false,
+              "html_url": "https://github.com/sfdcnaveen/NewNet-Android/releases/tag/V0.2.2",
+              "assets": [
+                {
+                  "name": "NewNet-Android-V0.2.2-arm64-v8a.apk",
+                  "browser_download_url": "https://github.com/sfdcnaveen/NewNet-Android/releases/download/V0.2.2/NewNet-Android-V0.2.2-arm64-v8a.apk",
+                  "size": 52000000
+                },
+                {
+                  "name": "NewNet-Android-V0.2.2-armeabi-v7a.apk",
+                  "browser_download_url": "https://github.com/sfdcnaveen/NewNet-Android/releases/download/V0.2.2/NewNet-Android-V0.2.2-armeabi-v7a.apk",
+                  "size": 46000000
+                }
+              ]
+            }
+        """.trimIndent()
+        val v7 = AppUpdateChecker.parseAndCompare(raw, "0.2.1", listOf("armeabi-v7a"))
+        assertEquals("NewNet-Android-V0.2.2-armeabi-v7a.apk", v7?.apkFileName)
+        val v8 = AppUpdateChecker.parseAndCompare(raw, "0.2.1", listOf("arm64-v8a"))
+        assertEquals("NewNet-Android-V0.2.2-arm64-v8a.apk", v8?.apkFileName)
+    }
 }

@@ -77,6 +77,22 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun moveTabUp(route: String) {
+        viewModelScope.launch {
+            val current = uiState.value.settings.tabOrder
+            val next = TabVisibility.moveUp(current, route)
+            if (next != current) app.settingsStore.setTabOrder(next)
+        }
+    }
+
+    fun moveTabDown(route: String) {
+        viewModelScope.launch {
+            val current = uiState.value.settings.tabOrder
+            val next = TabVisibility.moveDown(current, route)
+            if (next != current) app.settingsStore.setTabOrder(next)
+        }
+    }
+
     private var pendingLastFmApiKey: String = ""
     private var pendingLastFmApiSecret: String = ""
     private var pendingLastFmToken: String = ""

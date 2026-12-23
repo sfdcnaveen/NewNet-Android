@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 NewNetApp(
                     enabledTabs = settings.enabledTabs,
+                    tabOrder = settings.tabOrder,
                     sharedUrl = sharedUrl,
                     onSharedUrlConsumed = { sharedUrl = null },
                     openSettingsRequest = openSettingsRequest,

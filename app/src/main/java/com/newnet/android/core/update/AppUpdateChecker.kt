@@ -65,7 +65,11 @@ object AppUpdateChecker {
      * Parses a GitHub Releases `/releases/latest` payload and returns an [AvailableAppUpdate]
      * only when the release is non-draft, non-prerelease, and strictly newer than [currentVersion].
      */
-    fun parseAndCompare(rawJson: String, currentVersion: String): AvailableAppUpdate? {
+    fun parseAndCompare(
+        rawJson: String,
+        currentVersion: String,
+        preferredAbis: List<String> = listOf("arm64-v8a", "armeabi-v7a"),
+    ): AvailableAppUpdate? {
         if (rawJson.isBlank()) return null
         val release = runCatching { json.decodeFromString<GitHubReleaseResponse>(rawJson) }.getOrNull()
             ?: return null
@@ -75,9 +79,14 @@ object AppUpdateChecker {
         val apkAssets = release.assets.filter {
             it.name.lowercase().endsWith(".apk") && isTrustedUpdateUrl(it.downloadUrl)
         }
-        val preferredApk = apkAssets.firstOrNull {
-            it.name.lowercase().contains("arm64")
-        } ?: apkAssets.firstOrNull()
+        val preferredApk = preferredAbis.firstNotNullOfOrNull { abi ->
+            val token = abi.lowercase()
+            apkAssets.firstOrNull { asset ->
+                val lower = asset.name.lowercase()
+                lower.contains(token) || (token == "arm64-v8a" && lower.contains("arm64"))
+            }
+        } ?: apkAssets.firstOrNull { it.name.lowercase().contains("universal") }
+            ?: apkAssets.firstOrNull()
 
         val pageUrl = release.htmlUrl.takeIf { isTrustedUpdateUrl(it) }
             ?: "https://github.com/$DEFAULT_OWNER/$DEFAULT_REPO/releases/latest"

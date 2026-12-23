@@ -125,6 +125,11 @@ class DownloadRepository(
     val downloads: Flow<List<DownloadEntity>> = downloadDao.observeAll()
     val templates: Flow<List<CommandTemplateEntity>> = templateDao.observeAll()
 
+    fun isYtDlpInstalled(): Boolean = YtDlpInitializer.isInstalled(context)
+
+    suspend fun installYtDlp(onProgress: (Float) -> Unit = {}): Result<String> =
+        YtDlpInitializer.downloadAndInstall(context, onProgress)
+
     suspend fun fetchMediaInfo(url: String): Result<MediaInfoSummary> = withContext(Dispatchers.IO) {
         val cleanUrl = url.trim()
         if (!UrlValidator.isValidHttpsUrl(cleanUrl)) {
@@ -241,6 +246,9 @@ class DownloadRepository(
     suspend fun updateYtDlp(channel: String = "stable"): Result<String> = withContext(Dispatchers.IO) {
         if (!UrlValidator.isTrustedUpdateChannel(channel)) {
             return@withContext Result.failure(IllegalArgumentException("Untrusted update channel"))
+        }
+        if (!YtDlpInitializer.isInstalled(context)) {
+            return@withContext YtDlpInitializer.downloadAndInstall(context)
         }
         runCatching {
             YtDlpInitializer.ensureReady(context)

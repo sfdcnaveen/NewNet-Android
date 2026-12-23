@@ -43,7 +43,7 @@ fun UpdateAvailableDialog(
     val sizeLabel = AppUpdateChecker.formatByteSize(update.apkSizeBytes)
 
     AlertDialog(
-        onDismissRequest = { if (!downloading) onLater() },
+        onDismissRequest = onLater,
         shape = RoundedCornerShape(28.dp),
         icon = {
             Surface(
@@ -146,14 +146,14 @@ fun UpdateAvailableDialog(
             }
         },
         dismissButton = {
-            if (!downloading) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (!downloading) {
                     TextButton(onClick = onSkip) {
                         Text("Skip")
                     }
-                    TextButton(onClick = onLater) {
-                        Text("Later")
-                    }
+                }
+                TextButton(onClick = onLater) {
+                    Text(if (downloading) "Hide" else "Later")
                 }
             }
         },
