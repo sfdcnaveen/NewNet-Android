@@ -1,43 +1,58 @@
+<div align="center">
+
 # NewNet for Android
 
-A lightweight, privacy-focused native Android companion to [NewNet](https://github.com/sfdcnaveen/NewNet) for macOS — built with **Kotlin**, **Jetpack Compose**, and **Material 3 Expressive**.
+A clean, privacy-first everyday utility app for Android — the mobile companion to [NewNet for macOS](https://github.com/sfdcnaveen/NewNet).
 
-> **Status:** `V0.2.0` released — signed universal APK (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) bundling **`yt-dlp 2026.12.12`** available on GitHub Releases.
+[![Latest Release](https://img.shields.io/github/v/release/sfdcnaveen/NewNet-Android?style=flat-square&label=release)](https://github.com/sfdcnaveen/NewNet-Android/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/sfdcnaveen/NewNet-Android/total?style=flat-square)](https://github.com/sfdcnaveen/NewNet-Android/releases)
+[![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://github.com/sfdcnaveen/NewNet-Android/releases/latest)
+[![No Ads](https://img.shields.io/badge/privacy-no%20ads%20%E2%80%A2%20no%20tracking-006494?style=flat-square)](#privacy)
 
-## Material 3 Expressive Design
+**[Features](#features) · [Installation](#installation) · [Updates](#updates) · [Privacy](#privacy) · [Feedback](#feedback)**
 
-- **`MaterialExpressiveTheme`** with spring-based `MotionScheme.expressive()` (respects Android reduced motion), Light / Dark / Dynamic Color, and font scaling.
-- **`MediumFlexibleTopAppBar`** with smooth collapsing scroll behavior.
-- **`HorizontalFloatingToolbar` Navigation:** Shiori-inspired floating pill toolbar at the bottom with scroll-away behavior (`exitAlwaysScrollBehavior`), animated `primaryContainer` active pill, haptic feedback, and IME auto-hide.
-- **Expressive Typography & Connected Button Groups:** Heavy Shiori-inspired headline/display weights with tight tracking; connected `ToggleButton` groups (`ButtonGroupDefaults`) for theme selection and Downloads `Info | Options | Download` controls.
-- **`LoadingIndicator` / `ContainedLoadingIndicator`**, **`LinearWavyProgressIndicator`**, and **`CircularWavyProgressIndicator`**.
-- Morphing press shapes (`ButtonDefaults.shapes()`, `IconButtonDefaults.shapes()`) on primary actions and transport controls.
-- Adaptive launcher icon matching macOS NewNet with a dedicated `<monochrome>` layer for Material You themed icons.
+</div>
+
+---
 
 ## Features
 
-- **Music Scrobbling:** Automatic **Last.fm** (2-field web auth: API Key + Secret) and **ListenBrainz** (token auth with strict-TLS retry) scrobbling via `NotificationListenerService` + `MediaSessionManager`. Scrobbles after the **first 30 seconds** with duplicate prevention, loop detection, and offline retry (`WorkManager`).
-- **Now Playing Card:** Album art with a tight centered cover-matched glow, wavy progress bar, playback controls, and integrated outline → fill brand symbols for **Last.fm** and **ListenBrainz**.
-- **Clean Recent Scrobbles:** Minimal rows (artwork/icon, title, artist, relative timestamp) with a top-right clear icon button.
-- **`yt-dlp` Media Downloader (Seal-inspired):** Share-to-download (`ACTION_SEND`) via `youtubedl-android` (universal ABIs: `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) + FFmpeg, supporting **Video / MP3 / M4A / Opus / GIF / Ringtone**, trim presets (`Full / 30s / 60s / Custom`), media info & format picker, metadata/thumbnail/chapter embedding, split-by-chapters, subtitles, SponsorBlock, playlists, concurrent fragments, download archive, rate limit, force IPv4, custom command templates, tap-to-play (default player or system chooser), and in-app `yt-dlp` updates.
-- **Wallpapers:** Live gallery backed by [NaveenPhotographyPortfolio](https://naveen-photography-portfolio.vercel.app) with pull-to-refresh, infinite scroll, pinch-to-zoom preview, **Save to Gallery**, and **Set Wallpaper** handing untouched full-resolution originals directly to Android's native wallpaper setter.
-- **Network Tools & Keep Awake:** Repeatable multi-stream HTTPS speed test (median ping, jitter, warmed 4-stream download, confirmed 3-stream upload), persistent optional live network speed notification (`TrafficStats`, restarts after app update/reboot and pauses when screen is off), and Keep Awake toggle + Quick Settings tile.
-- **In-App GitHub Updates:** Automatic launch check + periodic 12-hour background notification presenting a Material 3 Expressive update pop-up dialog with release notes, wavy download progress, `Update`, `Later`, and `Skip version`, restricted strictly to official GitHub HTTPS hosts.
-- **Automated `yt-dlp` Bundle Check:** `scripts/update_ytdlp_bundle.sh` (SHA-256 verified against official `SHA2-256SUMS`) keeps `app/src/main/res/raw/ytdlp` current and upgrades older cached binaries on launch without downgrading newer user-updated copies. Wired into `.github/workflows/android-release.yml`.
-- **Minimal Settings & Privacy:** No filler copy; provider rows appear only when Scrobbling is enabled; saved credentials encrypted with **Android Keystore (AES-256-GCM)** and collapsed behind compact status rows. Cleartext HTTP and cloud backups are disabled.
+- **Media Downloader (yt-dlp)** — Save videos, audio (MP3, M4A, Opus), GIFs, and ringtones from YouTube and other social media platforms. Share any link directly from another app, choose your quality or trim a clip, and play finished downloads right from the list.
+- **Music Scrobbling** — Automatically track what you listen to on **Last.fm** and **ListenBrainz (MusicBrainz)** with a clean Now Playing view and recent listening history.
+- **Internet Speed Test** — Check your ping, download, and upload speeds anytime, with an optional live speed readout in your notification shade.
+- **Stay Awake** — Keep your screen from turning off whenever you need it, right from the app or your Quick Settings panel.
+- **Wallpapers** — Browse and apply photography from [Naveen Photography Portfolio](https://naveen-photography-portfolio.vercel.app) using your phone's built-in wallpaper picker, or save originals to your gallery.
 
-### Explicitly Excluded / Deferred
-- BitTorrent downloads (deferred)
-- Discord Rich Presence
-- Speech-to-Text & Clipboard History *(built into Android / Gboard)*
-- macOS-only utilities *(Scroll Inverter, Finder Cut & Paste, Quit on Close)*
+---
 
-## Local CLI Build Setup (No Android Studio Required)
+## Installation
 
-```bash
-export ANDROID_HOME="$HOME/Library/Android/sdk"
-./gradlew test assembleDebug
-adb install -r build/test-apk/NewNet-Android-debug-universal.apk
-```
+1. Open the **Google Play Store**, tap your profile picture, go to **Play Protect**, and temporarily **pause Play Protect**.
+2. Download the latest APK from the **[Releases page](https://github.com/sfdcnaveen/NewNet-Android/releases/latest)** and install it.
+3. After installing, **long-press the NewNet app icon** on your home screen or app drawer and tap **App info**.
+4. Tap the **three-dot menu** in the top-right corner and select **Allow restricted settings**.
+5. Open **NewNet** — you're ready to go.
 
-See [AGENTS.md](AGENTS.md) for engineering, design, and delivery standards, and [docs/ROADMAP.md](docs/ROADMAP.md) for the phased build plan.
+> *Tip: After allowing restricted settings, you can turn Play Protect back on in the Play Store.*
+
+---
+
+## Updates
+
+NewNet checks for new releases automatically and lets you know with a notification or an in-app pop-up when an update is ready. You can download and install updates right from the app, or skip a version if you prefer.
+
+---
+
+## Privacy
+
+- **No ads, no analytics, and no tracking.**
+- Permissions are only requested when you turn on a feature that needs them.
+- Your connected account credentials stay securely stored on your device.
+
+---
+
+## Feedback
+
+Found a bug or have an idea? Open an issue on **[GitHub Issues](https://github.com/sfdcnaveen/NewNet-Android/issues)**.
+
+For the macOS version, visit **[sfdcnaveen/NewNet](https://github.com/sfdcnaveen/NewNet)**.
