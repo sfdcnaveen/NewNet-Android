@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.newnet.android.NewNetApplication
+import com.newnet.android.core.navigation.TabVisibility
 import com.newnet.android.data.local.AppSettings
 import com.newnet.android.data.local.ProviderCredentialsStatus
 import com.newnet.android.data.network.ApiResult
@@ -64,6 +65,16 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setScrobblingEnabled(enabled: Boolean) {
         viewModelScope.launch { app.settingsStore.setScrobblingEnabled(enabled) }
+    }
+
+    fun toggleTab(route: String) {
+        viewModelScope.launch {
+            val current = uiState.value.settings.enabledTabs
+            val next = TabVisibility.toggle(current, route)
+            if (next != current) {
+                app.settingsStore.setEnabledTabs(next)
+            }
+        }
     }
 
     private var pendingLastFmApiKey: String = ""

@@ -89,6 +89,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.newnet.android.core.download.AudioQualityPreset
 import com.newnet.android.core.download.DownloadFormat
+import com.newnet.android.core.download.DownloadStatusFormatter
 import com.newnet.android.core.download.MediaInfoParser
 import com.newnet.android.core.download.MediaInfoSummary
 import com.newnet.android.core.download.SealDownloadOptions
@@ -945,6 +946,10 @@ private fun DownloadItemCard(
     val trim = TrimRange(item.trimStartSec, item.trimEndSec)
     val canOpen = item.status == "COMPLETED" && !item.outputUri.isNullOrBlank()
 
+    val resolvedThumb = remember(item.thumbnailUrl, item.url) {
+        item.thumbnailUrl?.takeIf { it.isNotBlank() } ?: DownloadStatusFormatter.instantThumbnailUrl(item.url)
+    }
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -957,7 +962,7 @@ private fun DownloadItemCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -971,9 +976,9 @@ private fun DownloadItemCard(
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (!item.thumbnailUrl.isNullOrBlank()) {
+                    if (!resolvedThumb.isNullOrBlank()) {
                         AsyncImage(
-                            model = item.thumbnailUrl,
+                            model = resolvedThumb,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
@@ -1031,7 +1036,17 @@ private fun DownloadItemCard(
                         append(
                             when (item.status) {
                                 "QUEUED" -> "Queued"
-                                "RUNNING" -> item.speedText.ifBlank { "${(item.progress * 100).toInt()}%" }
+                                "RUNNING" -> {
+                                    val raw = item.speedText
+                                    if (raw.contains('[') || raw.contains("webpage", ignoreCase = true) || raw.contains("player", ignoreCase = true)) {
+                                        DownloadStatusFormatter.formatProgressStatus(item.progress * 100f, -1L, raw)
+                                    } else {
+                                        raw.ifBlank {
+                                            val pct = (item.progress * 100).toInt()
+                                            if (pct > 0) "Downloading · $pct%" else "Preparing…"
+                                        }
+                                    }
+                                }
                                 "COMPLETED" -> "Saved"
                                 "FAILED" -> "Failed"
                                 "CANCELLED" -> "Cancelled"
@@ -1046,6 +1061,36 @@ private fun DownloadItemCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+
+                if (item.status != "RUNNING" && item.status != "QUEUED") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        when (item.status) {
+                            "FAILED", "CANCELLED" -> {
+                                IconButton(onClick = onRetry, modifier = Modifier.size(48.dp)) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = "Retry download")
+                                }
+                                IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete")
+                                }
+                            }
+                            "COMPLETED" -> {
+                                if (format == DownloadFormat.RINGTONE && !item.outputUri.isNullOrBlank()) {
+                                    IconButton(onClick = { onSetRingtone(item.outputUri) }, modifier = Modifier.size(48.dp)) {
+                                        Icon(Icons.Rounded.NotificationsActive, contentDescription = "Set as ringtone")
+                                    }
+                                }
+                                if (!item.outputUri.isNullOrBlank()) {
+                                    IconButton(onClick = { onShare(item.outputUri) }, modifier = Modifier.size(48.dp)) {
+                                        Icon(Icons.Rounded.Share, contentDescription = "Share")
+                                    }
+                                }
+                                IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete")
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -1065,38 +1110,6 @@ private fun DownloadItemCard(
                     }
                     IconButton(onClick = onCancel, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Rounded.Close, contentDescription = "Cancel download", modifier = Modifier.size(20.dp))
-                    }
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    when (item.status) {
-                        "FAILED", "CANCELLED" -> {
-                            IconButton(onClick = onRetry) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = "Retry download")
-                            }
-                            IconButton(onClick = onDelete) {
-                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete")
-                            }
-                        }
-                        "COMPLETED" -> {
-                            if (format == DownloadFormat.RINGTONE && !item.outputUri.isNullOrBlank()) {
-                                IconButton(onClick = { onSetRingtone(item.outputUri) }) {
-                                    Icon(Icons.Rounded.NotificationsActive, contentDescription = "Set as ringtone")
-                                }
-                            }
-                            if (!item.outputUri.isNullOrBlank()) {
-                                IconButton(onClick = { onShare(item.outputUri) }) {
-                                    Icon(Icons.Rounded.Share, contentDescription = "Share")
-                                }
-                            }
-                            IconButton(onClick = onDelete) {
-                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete")
-                            }
-                        }
                     }
                 }
             }

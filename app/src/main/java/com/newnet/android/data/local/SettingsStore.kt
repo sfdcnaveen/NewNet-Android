@@ -6,7 +6,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.newnet.android.core.navigation.TabVisibility
 import com.newnet.android.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -22,6 +24,7 @@ data class AppSettings(
     val ytdlpVersion: String = "",
     val lastNotifiedUpdateTag: String = "",
     val skippedUpdateTag: String = "",
+    val enabledTabs: Set<String> = TabVisibility.DEFAULT_ENABLED,
 )
 
 class SettingsStore(private val context: Context) {
@@ -35,6 +38,7 @@ class SettingsStore(private val context: Context) {
         val YTDLP_VERSION = stringPreferencesKey("ytdlp_version")
         val LAST_NOTIFIED_UPDATE_TAG = stringPreferencesKey("last_notified_update_tag")
         val SKIPPED_UPDATE_TAG = stringPreferencesKey("skipped_update_tag")
+        val ENABLED_TABS = stringSetPreferencesKey("enabled_tabs")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
@@ -49,6 +53,7 @@ class SettingsStore(private val context: Context) {
             ytdlpVersion = prefs[Keys.YTDLP_VERSION] ?: "",
             lastNotifiedUpdateTag = prefs[Keys.LAST_NOTIFIED_UPDATE_TAG] ?: "",
             skippedUpdateTag = prefs[Keys.SKIPPED_UPDATE_TAG] ?: "",
+            enabledTabs = TabVisibility.sanitize(prefs[Keys.ENABLED_TABS] ?: TabVisibility.DEFAULT_ENABLED),
         )
     }
 
@@ -82,5 +87,9 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setSkippedUpdateTag(tag: String) {
         context.settingsDataStore.edit { it[Keys.SKIPPED_UPDATE_TAG] = tag }
+    }
+
+    suspend fun setEnabledTabs(tabs: Set<String>) {
+        context.settingsDataStore.edit { it[Keys.ENABLED_TABS] = TabVisibility.sanitize(tabs) }
     }
 }

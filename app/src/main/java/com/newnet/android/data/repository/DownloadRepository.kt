@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.newnet.android.core.download.DownloadFormat
+import com.newnet.android.core.download.DownloadStatusFormatter
 import com.newnet.android.core.download.MediaInfoParser
 import com.newnet.android.core.download.MediaInfoSummary
 import com.newnet.android.core.download.SealDownloadOptions
@@ -158,6 +159,8 @@ class DownloadRepository(
             return Result.failure(IllegalArgumentException("Invalid trim range"))
         }
         val optionsJson = json.encodeToString(PersistedSealOptions.fromDomain(options))
+        val cleanThumb = thumbnailUrl?.takeIf { UrlValidator.isValidHttpsUrl(it) }
+            ?: DownloadStatusFormatter.instantThumbnailUrl(cleanUrl)
         val id = downloadDao.insert(
             DownloadEntity(
                 url = cleanUrl,
@@ -166,7 +169,7 @@ class DownloadRepository(
                 status = "QUEUED",
                 trimStartSec = trimRange.startSeconds,
                 trimEndSec = trimRange.endSeconds,
-                thumbnailUrl = thumbnailUrl?.takeIf { UrlValidator.isValidHttpsUrl(it) },
+                thumbnailUrl = cleanThumb,
                 optionsJson = optionsJson,
             ),
         )
@@ -193,7 +196,7 @@ class DownloadRepository(
 
     suspend fun retryDownload(downloadId: Long) {
         val existing = downloadDao.getById(downloadId) ?: return
-        downloadDao.updateProgress(existing.id, "QUEUED", 0f, "", existing.title)
+        downloadDao.updateProgress(existing.id, "QUEUED", 0f, "")
         val intent = Intent(context, DownloadService::class.java).apply {
             action = DownloadService.ACTION_START
             putExtra(DownloadService.EXTRA_DOWNLOAD_ID, existing.id)
@@ -203,6 +206,9 @@ class DownloadRepository(
 
     suspend fun deleteDownload(downloadId: Long) {
         downloadDao.deleteById(downloadId)
+        runCatching {
+            java.io.File(context.filesDir, "thumbnails/dl_$downloadId.jpg").delete()
+        }
     }
 
     suspend fun clearFinished() {

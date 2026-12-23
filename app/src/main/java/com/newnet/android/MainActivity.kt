@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
                 dynamicColor = settings.dynamicColor,
             ) {
                 NewNetApp(
+                    enabledTabs = settings.enabledTabs,
                     sharedUrl = sharedUrl,
                     onSharedUrlConsumed = { sharedUrl = null },
                     openSettingsRequest = openSettingsRequest,

@@ -78,6 +78,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.newnet.android.core.navigation.TabVisibility
 import com.newnet.android.ui.downloads.DownloadsScreen
 import com.newnet.android.ui.downloads.DownloadsViewModel
 import com.newnet.android.ui.music.MusicScreen
@@ -108,6 +109,7 @@ private const val ROUTE_SETTINGS = "settings"
 
 @Composable
 fun NewNetApp(
+    enabledTabs: Set<String>,
     sharedUrl: String?,
     onSharedUrlConsumed: () -> Unit,
     openSettingsRequest: Boolean,
@@ -127,12 +129,32 @@ fun NewNetApp(
     val updateViewModel: AppUpdateViewModel = viewModel()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
 
+    val visibleDestinations = remember(enabledTabs) {
+        val ordered = TabVisibility.orderedEnabled(enabledTabs)
+        ordered.mapNotNull { route -> TopDestination.entries.firstOrNull { it.route == route } }
+            .ifEmpty { TopDestination.entries }
+    }
+
     val backStack by navController.currentBackStackEntryAsState()
     val initialStartRoute = remember {
-        if (!sharedUrl.isNullOrBlank()) TopDestination.DOWNLOADS.route else TopDestination.MUSIC.route
+        TabVisibility.resolveStartRoute(enabledTabs, hasSharedUrl = !sharedUrl.isNullOrBlank())
     }
     val currentRoute = backStack?.destination?.route ?: initialStartRoute
     val isSettings = currentRoute == ROUTE_SETTINGS
+
+    // If the user disables the currently active tab in Settings, move smoothly to the first enabled tab
+    // once back from Settings (never overrides an incoming shared URL targeting Downloads).
+    LaunchedEffect(visibleDestinations, currentRoute, sharedUrl) {
+        if (!isSettings && sharedUrl.isNullOrBlank() && visibleDestinations.none { it.route == currentRoute }) {
+            val fallback = visibleDestinations.first().route
+            runCatching {
+                navController.navigate(fallback) {
+                    popUpTo(0) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+        }
+    }
     val topBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val toolbarScrollBehavior = FloatingToolbarDefaults.exitAlwaysScrollBehavior(
         exitDirection = FloatingToolbarExitDirection.Bottom,
@@ -290,9 +312,9 @@ fun NewNetApp(
                 }
             }
 
-            // Shiori-inspired M3 Expressive floating bottom toolbar overlay.
+            // Shiori-inspired M3 Expressive floating bottom toolbar overlay (hidden when only 1 tab is enabled).
             AnimatedVisibility(
-                visible = !isSettings && !imeVisible,
+                visible = !isSettings && !imeVisible && visibleDestinations.size > 1,
                 enter = slideInVertically { it } + fadeIn(),
                 exit = slideOutVertically { it } + fadeOut(),
                 modifier = Modifier
@@ -301,6 +323,7 @@ fun NewNetApp(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
             ) {
                 FloatingNavToolbar(
+                    destinations = visibleDestinations,
                     currentRoute = currentRoute,
                     scrollBehavior = if (reducedMotion) null else toolbarScrollBehavior,
                     onNavigate = { dest ->
@@ -341,6 +364,7 @@ fun NewNetApp(
 
 @Composable
 private fun FloatingNavToolbar(
+    destinations: List<TopDestination>,
     currentRoute: String,
     scrollBehavior: androidx.compose.material3.FloatingToolbarScrollBehavior?,
     onNavigate: (TopDestination) -> Unit,
@@ -361,7 +385,7 @@ private fun FloatingNavToolbar(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TopDestination.entries.forEach { dest ->
+            destinations.forEach { dest ->
                 val isSelected = currentRoute == dest.route
                 val containerColor by animateColorAsState(
                     targetValue = if (isSelected) scheme.primaryContainer else Color.Transparent,

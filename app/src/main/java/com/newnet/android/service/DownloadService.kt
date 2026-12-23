@@ -8,6 +8,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
@@ -21,8 +23,12 @@ import com.newnet.android.R
 import com.newnet.android.core.download.DownloadCommandBuilder
 import com.newnet.android.core.download.DownloadFormat
 import com.newnet.android.core.download.DownloadSpec
+import com.newnet.android.core.download.DownloadStatusFormatter
+import com.newnet.android.core.download.MediaInfoParser
 import com.newnet.android.core.download.SealDownloadOptions
 import com.newnet.android.core.download.TrimRange
+import com.newnet.android.core.download.UrlValidator
+import com.newnet.android.data.network.HttpClientProvider
 import com.newnet.android.data.repository.PersistedSealOptions
 import com.newnet.android.data.repository.YtDlpInitializer
 import com.yausername.youtubedl_android.YoutubeDL
@@ -34,8 +40,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import okhttp3.Request
+import org.json.JSONObject
 import java.io.File
+import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
 class DownloadService : Service() {
 
@@ -81,8 +91,33 @@ class DownloadService : Service() {
             var workDir: File? = null
             try {
                 val entry = dao.getById(downloadId) ?: return@launch
-                dao.updateProgress(downloadId, "RUNNING", 0f, "Initializing yt-dlp…", entry.title)
+                val currentTitle = AtomicReference(entry.title)
+                val initialThumb = entry.thumbnailUrl?.takeIf { it.isNotBlank() }
+                    ?: DownloadStatusFormatter.instantThumbnailUrl(entry.url)
+                val currentThumb = AtomicReference<String?>(initialThumb)
+                if (entry.thumbnailUrl.isNullOrBlank() && !initialThumb.isNullOrBlank()) {
+                    dao.updateMetadata(downloadId, entry.title, initialThumb)
+                }
+
+                dao.updateProgress(downloadId, "RUNNING", 0f, "Preparing…")
                 ensureYtDlpInitialized()
+
+                // Fetch real title & thumbnail in parallel so the card shows them before download completes.
+                val needsMeta = entry.thumbnailUrl.isNullOrBlank() ||
+                    entry.title == Uri.parse(entry.url).host ||
+                    entry.title.startsWith("http")
+                if (needsMeta) {
+                    scope.launch {
+                        val resolved = resolveQuickMetadata(entry.url, entry.title, currentThumb.get())
+                        if (resolved != null) {
+                            currentTitle.set(resolved.first)
+                            if (!resolved.second.isNullOrBlank()) {
+                                currentThumb.set(resolved.second)
+                            }
+                            dao.updateMetadata(downloadId, resolved.first, resolved.second)
+                        }
+                    }
+                }
 
                 val format = runCatching { DownloadFormat.valueOf(entry.format) }.getOrDefault(DownloadFormat.VIDEO)
                 val sealOptions = entry.optionsJson?.let { raw ->
@@ -113,7 +148,7 @@ class DownloadService : Service() {
                     }
                 }
 
-                dao.updateProgress(downloadId, "RUNNING", 0f, "Starting…", entry.title)
+                dao.updateProgress(downloadId, "RUNNING", 0f, "Preparing…")
                 var lastUpdateMs = 0L
 
                 YoutubeDL.getInstance().execute(
@@ -124,13 +159,13 @@ class DownloadService : Service() {
                     if (now - lastUpdateMs >= 300L) {
                         lastUpdateMs = now
                         val fraction = (progress / 100f).coerceIn(0f, 1f)
-                        val speedText = if (etaInSeconds > 0L) "ETA ${etaInSeconds}s" else line.take(40)
+                        val cleanStatus = DownloadStatusFormatter.formatProgressStatus(progress, etaInSeconds, line)
                         scope.launch {
-                            dao.updateProgress(downloadId, "RUNNING", fraction, speedText, entry.title)
+                            dao.updateProgress(downloadId, "RUNNING", fraction, cleanStatus)
                         }
                         notificationManager.notify(
                             NOTIFICATION_ID,
-                            buildNotification(entry.title, progress.toInt().coerceIn(0, 100), progress <= 0f, downloadId),
+                            buildNotification(currentTitle.get(), progress.toInt().coerceIn(0, 100), progress <= 0f, downloadId),
                         )
                     }
                 }
@@ -158,15 +193,19 @@ class DownloadService : Service() {
 
                 val mainFile = outputFiles.firstOrNull { !isSidecarFile(it) } ?: outputFiles.first()
                 val displayTitle = if (exportedCount > 1 && sealOptions.downloadPlaylist) {
-                    "${entry.title} ($exportedCount files)"
+                    "${currentTitle.get()} ($exportedCount files)"
                 } else {
-                    mainFile.nameWithoutExtension.ifBlank { entry.title }
+                    mainFile.nameWithoutExtension.ifBlank { currentTitle.get() }
                 }
+
+                val savedThumb = currentThumb.get()?.takeIf { it.isNotBlank() }
+                    ?: extractLocalThumbnailUri(downloadId, mainFile, format)
 
                 dao.markCompleted(
                     id = downloadId,
                     status = "COMPLETED",
                     title = displayTitle,
+                    thumbnailUrl = savedThumb,
                     outputUri = primaryUri?.toString(),
                     filePath = primaryUri?.toString() ?: mainFile.absolutePath,
                 )
@@ -208,6 +247,103 @@ class DownloadService : Service() {
     private fun isSidecarFile(file: File): Boolean {
         val ext = file.extension.lowercase()
         return ext in setOf("srt", "vtt", "ass", "lrc", "png", "jpg", "jpeg", "webp")
+    }
+
+    /**
+     * Fetches title and thumbnail quickly via YouTube oEmbed (fast, ~150ms) or falls back
+     * to a lightweight yt-dlp JSON lookup for other platforms.
+     */
+    private fun resolveQuickMetadata(
+        url: String,
+        fallbackTitle: String,
+        fallbackThumb: String?,
+    ): Pair<String, String?>? {
+        if (DownloadStatusFormatter.isYouTubeUrl(url)) {
+            val oembed = runCatching {
+                val encoded = URLEncoder.encode(url, "UTF-8")
+                val request = Request.Builder()
+                    .url("https://www.youtube.com/oembed?url=$encoded&format=json")
+                    .header("User-Agent", "Mozilla/5.0 (Android)")
+                    .get()
+                    .build()
+                HttpClientProvider.client.newCall(request).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use null
+                    val jsonObj = JSONObject(resp.body.string())
+                    val title = jsonObj.optString("title").trim()
+                    val thumb = jsonObj.optString("thumbnail_url").trim()
+                        .takeIf { UrlValidator.isValidHttpsUrl(it) }
+                    if (title.isNotBlank()) title to (thumb ?: fallbackThumb) else null
+                }
+            }.getOrNull()
+            if (oembed != null) return oembed
+        }
+
+        return runCatching {
+            val infoReq = YoutubeDLRequest(url).apply {
+                addOption("--dump-single-json")
+                addOption("--skip-download")
+                addOption("--no-playlist")
+                addOption("-R", "1")
+                addOption("--socket-timeout", "6")
+            }
+            val resp = YoutubeDL.getInstance().execute(infoReq, "newnet_meta_${url.hashCode()}")
+            val summary = MediaInfoParser.parse(resp.out) ?: return@runCatching null
+            val title = summary.title.ifBlank { fallbackTitle }
+            val thumb = summary.thumbnail?.takeIf { UrlValidator.isValidHttpsUrl(it) } ?: fallbackThumb
+            title to thumb
+        }.getOrNull()
+    }
+
+    /**
+     * Extracts and caches a local JPEG thumbnail from a completed video or image file so
+     * completed history rows always display real artwork even offline.
+     */
+    private fun extractLocalThumbnailUri(downloadId: Long, file: File, format: DownloadFormat): String? {
+        if (!file.exists()) return null
+        val thumbsDir = File(filesDir, "thumbnails").apply { mkdirs() }
+        val thumbFile = File(thumbsDir, "dl_$downloadId.jpg")
+        return runCatching {
+            when (format) {
+                DownloadFormat.GIF -> {
+                    file.copyTo(thumbFile, overwrite = true)
+                    Uri.fromFile(thumbFile).toString()
+                }
+                DownloadFormat.VIDEO -> {
+                    val retriever = MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(file.absolutePath)
+                        val frame = retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                            ?: retriever.frameAtTime
+                        if (frame != null) {
+                            thumbFile.outputStream().use { out ->
+                                frame.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                            }
+                            frame.recycle()
+                            Uri.fromFile(thumbFile).toString()
+                        } else {
+                            null
+                        }
+                    } finally {
+                        runCatching { retriever.release() }
+                    }
+                }
+                else -> {
+                    val retriever = MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(file.absolutePath)
+                        val art = retriever.embeddedPicture
+                        if (art != null && art.isNotEmpty()) {
+                            thumbFile.writeBytes(art)
+                            Uri.fromFile(thumbFile).toString()
+                        } else {
+                            null
+                        }
+                    } finally {
+                        runCatching { retriever.release() }
+                    }
+                }
+            }
+        }.getOrNull()
     }
 
     private fun cancelDownload(downloadId: Long) {

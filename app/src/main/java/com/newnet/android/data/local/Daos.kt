@@ -47,11 +47,14 @@ interface DownloadDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entry: DownloadEntity): Long
 
-    @Query("UPDATE downloads SET status = :status, progress = :progress, speedText = :speedText, title = :title WHERE id = :id")
-    suspend fun updateProgress(id: Long, status: String, progress: Float, speedText: String, title: String)
+    @Query("UPDATE downloads SET status = :status, progress = :progress, speedText = :speedText WHERE id = :id")
+    suspend fun updateProgress(id: Long, status: String, progress: Float, speedText: String)
 
-    @Query("UPDATE downloads SET status = :status, progress = 1.0, speedText = '', title = :title, outputUri = :outputUri, filePath = :filePath, errorMessage = NULL WHERE id = :id")
-    suspend fun markCompleted(id: Long, status: String, title: String, outputUri: String?, filePath: String?)
+    @Query("UPDATE downloads SET title = :title, thumbnailUrl = COALESCE(:thumbnailUrl, thumbnailUrl) WHERE id = :id")
+    suspend fun updateMetadata(id: Long, title: String, thumbnailUrl: String?)
+
+    @Query("UPDATE downloads SET status = :status, progress = 1.0, speedText = '', title = :title, thumbnailUrl = COALESCE(:thumbnailUrl, thumbnailUrl), outputUri = :outputUri, filePath = :filePath, errorMessage = NULL WHERE id = :id")
+    suspend fun markCompleted(id: Long, status: String, title: String, thumbnailUrl: String?, outputUri: String?, filePath: String?)
 
     @Query("UPDATE downloads SET status = :status, speedText = '', errorMessage = :errorMessage WHERE id = :id")
     suspend fun markFailed(id: Long, status: String, errorMessage: String?)

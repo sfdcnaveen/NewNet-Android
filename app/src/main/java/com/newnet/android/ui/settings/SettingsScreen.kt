@@ -18,9 +18,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,6 +60,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.newnet.android.BuildConfig
+import com.newnet.android.core.navigation.TabVisibility
 import com.newnet.android.core.update.AppUpdateChecker
 import com.newnet.android.service.MediaNotificationListenerService
 import com.newnet.android.ui.components.SectionHeader
@@ -289,6 +296,58 @@ fun SettingsScreen(
             }
         }
 
+        item(key = "tabs_header") {
+            SectionHeader(title = "Tabs")
+        }
+
+        item(key = "tabs_card") {
+            val tabItems = listOf(
+                Triple(TabVisibility.ROUTE_NETWORK, "Network", Icons.Rounded.Speed),
+                Triple(TabVisibility.ROUTE_DOWNLOADS, "Downloads", Icons.Rounded.Download),
+                Triple(TabVisibility.ROUTE_MUSIC, "Music", Icons.Rounded.MusicNote),
+                Triple(TabVisibility.ROUTE_WALLPAPERS, "Wallpapers", Icons.Rounded.Wallpaper),
+            )
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column {
+                    tabItems.forEachIndexed { index, (route, label, icon) ->
+                        val isEnabled = route in state.settings.enabledTabs
+                        val canToggle = TabVisibility.canDisable(state.settings.enabledTabs, route)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (isEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Switch(
+                                checked = isEnabled,
+                                enabled = canToggle,
+                                onCheckedChange = { viewModel.toggleTab(route) },
+                                modifier = Modifier.semantics { contentDescription = "$label tab" },
+                            )
+                        }
+                        if (index < tabItems.lastIndex) {
+                            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                        }
+                    }
+                }
+            }
+        }
+
         item(key = "updates_header") {
             SectionHeader(title = "Updates")
         }
@@ -372,6 +431,62 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.error,
                         )
+                    }
+                }
+            }
+        }
+
+        item(key = "about_header") {
+            SectionHeader(title = "About")
+        }
+
+        item(key = "about_card") {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    FilledTonalButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://naveenkumarpasupuleti.vercel.app")),
+                                )
+                            }
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Rounded.Language, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Website", maxLines = 1)
+                    }
+
+                    FilledTonalButton(
+                        onClick = {
+                            val mailUri = Uri.parse(
+                                "mailto:naveenkumarpasupuleti@duck.com?subject=${Uri.encode("NewNet-Android feedback")}",
+                            )
+                            val emailIntent = Intent(Intent.ACTION_SENDTO, mailUri).apply {
+                                putExtra(Intent.EXTRA_EMAIL, arrayOf("naveenkumarpasupuleti@duck.com"))
+                                putExtra(Intent.EXTRA_SUBJECT, "NewNet-Android feedback")
+                            }
+                            runCatching {
+                                context.startActivity(Intent.createChooser(emailIntent, "Feedback"))
+                            }
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Feedback", maxLines = 1)
                     }
                 }
             }
