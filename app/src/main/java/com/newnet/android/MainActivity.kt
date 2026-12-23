@@ -112,10 +112,21 @@ class MainActivity : ComponentActivity() {
             openSettingsRequest = true
             intent.removeExtra(EXTRA_OPEN_SETTINGS)
         }
-        if (intent.action == Intent.ACTION_SEND && intent.type == "text/plain") {
-            val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-            UrlValidator.extractFirstHttpsUrl(text)?.let { url ->
-                sharedUrl = url
+        if (intent.action == Intent.ACTION_SEND) {
+            val mime = intent.type.orEmpty()
+            if (mime.startsWith("text/") || mime.isEmpty()) {
+                val rawText = buildString {
+                    intent.getStringExtra(Intent.EXTRA_TEXT)?.let { append(it) }
+                    if (isEmpty() && intent.clipData != null && intent.clipData!!.itemCount > 0) {
+                        intent.clipData!!.getItemAt(0)?.coerceToText(this@MainActivity)?.let {
+                            append(it)
+                        }
+                    }
+                }
+                UrlValidator.extractFirstHttpsUrl(rawText)?.let { url ->
+                    sharedUrl = url
+                    intent.action = Intent.ACTION_MAIN
+                }
             }
         }
     }

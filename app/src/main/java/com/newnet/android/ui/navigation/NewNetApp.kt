@@ -28,6 +28,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -78,25 +79,37 @@ fun NewNetApp(
     val settingsViewModel: SettingsViewModel = viewModel()
 
     val backStack by navController.currentBackStackEntryAsState()
-    val currentRoute = backStack?.destination?.route ?: TopDestination.MUSIC.route
+    val initialStartRoute = remember {
+        if (!sharedUrl.isNullOrBlank()) TopDestination.DOWNLOADS.route else TopDestination.MUSIC.route
+    }
+    val currentRoute = backStack?.destination?.route ?: initialStartRoute
     val isSettings = currentRoute == ROUTE_SETTINGS
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
-    LaunchedEffect(sharedUrl) {
+    // Wait until the NavHost has composed its backStack (graph is guaranteed ready) before navigating.
+    LaunchedEffect(sharedUrl, backStack != null) {
         if (!sharedUrl.isNullOrBlank()) {
             downloadsViewModel.setUrl(sharedUrl)
-            navController.navigate(TopDestination.DOWNLOADS.route) {
-                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
+            if (backStack != null) {
+                if (navController.currentDestination?.route != TopDestination.DOWNLOADS.route) {
+                    runCatching {
+                        navController.navigate(TopDestination.DOWNLOADS.route) {
+                            popUpTo(initialStartRoute) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                }
+                onSharedUrlConsumed()
             }
-            onSharedUrlConsumed()
         }
     }
 
-    LaunchedEffect(openSettingsRequest) {
-        if (openSettingsRequest) {
-            navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true }
+    LaunchedEffect(openSettingsRequest, backStack != null) {
+        if (openSettingsRequest && backStack != null) {
+            runCatching {
+                navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true }
+            }
             onOpenSettingsConsumed()
         }
     }
@@ -183,7 +196,7 @@ fun NewNetApp(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = TopDestination.MUSIC.route,
+            startDestination = initialStartRoute,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),

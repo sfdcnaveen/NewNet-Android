@@ -176,7 +176,12 @@ class DownloadRepository(
             action = DownloadService.ACTION_START
             putExtra(DownloadService.EXTRA_DOWNLOAD_ID, id)
         }
-        ContextCompat.startForegroundService(context, intent)
+        runCatching {
+            ContextCompat.startForegroundService(context, intent)
+        }.onFailure { err ->
+            downloadDao.markFailed(id, "FAILED", err.message ?: "Unable to start download service")
+            return Result.failure(err)
+        }
         return Result.success(id)
     }
 

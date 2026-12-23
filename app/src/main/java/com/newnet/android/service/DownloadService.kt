@@ -84,6 +84,7 @@ class DownloadService : Service() {
             var workDir: File? = null
             try {
                 val entry = dao.getById(downloadId) ?: return@launch
+                dao.updateProgress(downloadId, "RUNNING", 0f, "Initializing yt-dlp…", entry.title)
                 ensureYtDlpInitialized()
 
                 val format = runCatching { DownloadFormat.valueOf(entry.format) }.getOrDefault(DownloadFormat.VIDEO)
@@ -191,8 +192,9 @@ class DownloadService : Service() {
                 )
             } catch (e: kotlinx.coroutines.CancellationException) {
                 dao.markFailed(downloadId, "CANCELLED", null)
-            } catch (e: Exception) {
-                dao.markFailed(downloadId, "FAILED", e.message?.take(160) ?: "Download failed")
+            } catch (t: Throwable) {
+                android.util.Log.e("DownloadService", "Download $downloadId failed", t)
+                dao.markFailed(downloadId, "FAILED", t.message?.take(160) ?: t.javaClass.simpleName)
             } finally {
                 // Always clean up temporary download files even on failure or cancellation.
                 runCatching { workDir?.deleteRecursively() }

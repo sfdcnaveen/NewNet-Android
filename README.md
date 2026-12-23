@@ -2,7 +2,7 @@
 
 A lightweight, privacy-focused native Android companion to [NewNet](https://github.com/sfdcnaveen/NewNet) for macOS — built with **Kotlin**, **Jetpack Compose**, and **Material 3 Expressive**.
 
-> **Status:** `V0.1.0` released — installable `arm64-v8a` APK available on GitHub Releases.
+> **Status:** `V0.1.1` released — signed universal APK (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) available on GitHub Releases.
 
 ## Material 3 Expressive Design
 
@@ -19,7 +19,7 @@ A lightweight, privacy-focused native Android companion to [NewNet](https://gith
 - **Music Scrobbling:** Automatic **Last.fm** (2-field web auth: API Key + Secret) and **ListenBrainz** (token auth with strict-TLS retry) scrobbling via `NotificationListenerService` + `MediaSessionManager`. Scrobbles after the **first 30 seconds** with duplicate prevention, loop detection, and offline retry (`WorkManager`).
 - **Now Playing Card:** Album art with a tight centered cover-matched glow, wavy progress bar, playback controls, and integrated outline → fill brand symbols for **Last.fm** and **ListenBrainz**.
 - **Clean Recent Scrobbles:** Minimal rows (artwork/icon, title, artist, relative timestamp) with a top-right clear icon button.
-- **`yt-dlp` Media Downloader (Seal-inspired):** Share-to-download (`ACTION_SEND`) via `youtubedl-android` (`arm64-v8a`) + FFmpeg, supporting **Video / MP3 / M4A / Opus / GIF / Ringtone**, trim presets (`Full / 30s / 60s / Custom`), media info & format picker, metadata/thumbnail/chapter embedding, split-by-chapters, subtitles, SponsorBlock, playlists, concurrent fragments, download archive, rate limit, force IPv4, custom command templates, tap-to-play (default player or system chooser), and in-app `yt-dlp` updates.
+- **`yt-dlp` Media Downloader (Seal-inspired):** Share-to-download (`ACTION_SEND`) via `youtubedl-android` (universal ABIs: `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) + FFmpeg, supporting **Video / MP3 / M4A / Opus / GIF / Ringtone**, trim presets (`Full / 30s / 60s / Custom`), media info & format picker, metadata/thumbnail/chapter embedding, split-by-chapters, subtitles, SponsorBlock, playlists, concurrent fragments, download archive, rate limit, force IPv4, custom command templates, tap-to-play (default player or system chooser), and in-app `yt-dlp` updates.
 - **Wallpapers:** Live gallery backed by [NaveenPhotographyPortfolio](https://naveen-photography-portfolio.vercel.app) with pull-to-refresh, infinite scroll, pinch-to-zoom preview, **Save to Gallery**, and **Set Wallpaper** handing untouched full-resolution originals directly to Android's native wallpaper setter.
 - **Network Tools & Keep Awake:** Repeatable multi-stream HTTPS speed test (median ping, jitter, warmed 4-stream download, confirmed 3-stream upload), persistent optional live network speed notification (`TrafficStats`, restarts after app update/reboot and pauses when screen is off), and Keep Awake toggle + Quick Settings tile.
 - **In-App GitHub Updates:** Periodic 12-hour release check with once-per-version notification and in-app APK download/install restricted strictly to official GitHub HTTPS hosts.
@@ -36,7 +36,7 @@ A lightweight, privacy-focused native Android companion to [NewNet](https://gith
 ```bash
 export ANDROID_HOME="$HOME/Library/Android/sdk"
 ./gradlew test assembleDebug
-adb install -r build/test-apk/NewNet-Android-debug-arm64-v8a.apk
+adb install -r build/test-apk/NewNet-Android-debug-universal.apk
 ```
 
 See [AGENTS.md](AGENTS.md) for engineering, design, and delivery standards, and [docs/ROADMAP.md](docs/ROADMAP.md) for the phased build plan.

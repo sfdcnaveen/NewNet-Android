@@ -85,6 +85,7 @@ import com.newnet.android.core.download.MediaInfoSummary
 import com.newnet.android.core.download.SealDownloadOptions
 import com.newnet.android.core.download.SubtitleFormat
 import com.newnet.android.core.download.TrimRange
+import com.newnet.android.core.download.UrlValidator
 import com.newnet.android.core.download.VideoCodecPreset
 import com.newnet.android.core.download.VideoResolution
 import com.newnet.android.data.local.CommandTemplateEntity
@@ -137,8 +138,16 @@ fun DownloadsScreen(
                                 IconButton(
                                     onClick = {
                                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                        val clip = cm?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
-                                        if (clip.isNotBlank()) viewModel.setUrl(clip.trim())
+                                        val primary = cm?.primaryClip
+                                        val raw = if (primary != null && primary.itemCount > 0) {
+                                            primary.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                                        } else {
+                                            ""
+                                        }
+                                        val extracted = UrlValidator.extractFirstHttpsUrl(raw) ?: raw.trim()
+                                        if (extracted.isNotBlank()) {
+                                            viewModel.setUrl(extracted)
+                                        }
                                     },
                                 ) {
                                     Icon(Icons.Rounded.ContentPaste, contentDescription = "Paste URL")
