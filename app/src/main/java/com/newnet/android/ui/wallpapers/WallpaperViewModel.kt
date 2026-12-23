@@ -103,6 +103,12 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.value = _uiState.value.copy(selectedPhoto = item, actionStatus = null)
     }
 
+    fun clearActionStatus() {
+        if (_uiState.value.actionStatus != null) {
+            _uiState.value = _uiState.value.copy(actionStatus = null)
+        }
+    }
+
     fun closePreview() {
         _uiState.value = _uiState.value.copy(
             selectedPhoto = null,

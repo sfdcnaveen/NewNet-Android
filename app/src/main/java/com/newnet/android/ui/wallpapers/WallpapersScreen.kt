@@ -4,7 +4,11 @@ import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +29,8 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -176,13 +182,20 @@ fun WallpapersScreen(
     }
 
     state.selectedPhoto?.let { selected ->
+        val initialIndex = remember(selected.id, state.photos) {
+            state.photos.indexOfFirst { it.id == selected.id }.coerceAtLeast(0)
+        }
         WallpaperPreviewDialog(
-            item = selected,
+            photos = state.photos.ifEmpty { listOf(selected) },
+            initialIndex = initialIndex,
+            hasMore = state.hasMore,
             isBusy = state.isBusy,
             statusMessage = state.actionStatus,
             onDismiss = viewModel::closePreview,
-            onSetWallpaper = { viewModel.setWithSystemWallpaperPicker(selected) },
-            onSave = { viewModel.saveToGallery(selected) },
+            onLoadMore = viewModel::loadMore,
+            onPageChanged = viewModel::clearActionStatus,
+            onSetWallpaper = viewModel::setWithSystemWallpaperPicker,
+            onSave = viewModel::saveToGallery,
         )
     }
 }
@@ -216,23 +229,36 @@ private fun WallpaperGridTile(
 }
 
 /**
- * Clean full-screen preview that hands the untouched original image straight to
- * Android's native wallpaper setter (crop, Home/Lock/Both, parallax, effects handled by OS).
+ * Gallery-style full-screen swipeable preview with pinch/double-tap zoom that hands the
+ * untouched original image straight to Android's native wallpaper setter.
  */
 @Composable
 private fun WallpaperPreviewDialog(
-    item: WallpaperItem,
+    photos: List<WallpaperItem>,
+    initialIndex: Int,
+    hasMore: Boolean,
     isBusy: Boolean,
     statusMessage: String?,
     onDismiss: () -> Unit,
-    onSetWallpaper: () -> Unit,
-    onSave: () -> Unit,
+    onLoadMore: () -> Unit,
+    onPageChanged: () -> Unit,
+    onSetWallpaper: (WallpaperItem) -> Unit,
+    onSave: (WallpaperItem) -> Unit,
 ) {
-    val previewUrl = remember(item.src) {
-        WallpaperUrlBuilder.buildResponsiveUrl(item.src, width = 1440) ?: item.src
+    val pagerState = rememberPagerState(
+        initialPage = initialIndex.coerceIn(0, (photos.size - 1).coerceAtLeast(0)),
+        pageCount = { photos.size },
+    )
+    val currentItem = photos.getOrNull(pagerState.currentPage) ?: photos.first()
+    var activePageZoomed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pagerState.currentPage) {
+        activePageZoomed = false
+        onPageChanged()
+        if (hasMore && pagerState.currentPage >= photos.size - 3) {
+            onLoadMore()
+        }
     }
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -246,40 +272,120 @@ private fun WallpaperPreviewDialog(
                 .fillMaxSize()
                 .background(Color.Black),
         ) {
-            AsyncImage(
-                model = previewUrl,
-                contentDescription = item.title ?: "Wallpaper preview",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectTransformGestures { _, pan, zoom, _ ->
-                            val nextScale = (scale * zoom).coerceIn(1f, 3.5f)
-                            scale = nextScale
-                            offset = if (nextScale > 1f) offset + pan else Offset.Zero
-                        }
-                    }
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        translationX = offset.x
-                        translationY = offset.y
-                    },
-            )
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 1,
+                userScrollEnabled = !activePageZoomed,
+                key = { idx -> photos[idx].id },
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                val pageItem = photos[page]
+                val previewUrl = remember(pageItem.src) {
+                    WallpaperUrlBuilder.buildResponsiveUrl(pageItem.src, width = 1440) ?: pageItem.src
+                }
+                var scale by remember(pageItem.id) { mutableFloatStateOf(1f) }
+                var offset by remember(pageItem.id) { mutableStateOf(Offset.Zero) }
 
-            IconButton(
-                onClick = onDismiss,
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = Color.Black.copy(alpha = 0.50f),
-                    contentColor = Color.White,
-                ),
+                // Reset zoom cleanly when user swipes to another photo.
+                LaunchedEffect(pagerState.currentPage) {
+                    if (pagerState.currentPage != page && scale != 1f) {
+                        scale = 1f
+                        offset = Offset.Zero
+                    }
+                }
+
+                LaunchedEffect(scale, pagerState.currentPage) {
+                    if (pagerState.currentPage == page) {
+                        activePageZoomed = scale > 1.01f
+                    }
+                }
+
+                AsyncImage(
+                    model = previewUrl,
+                    contentDescription = pageItem.title ?: "Wallpaper preview",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(pageItem.id) {
+                            detectTapGestures(
+                                onDoubleTap = {
+                                    if (scale > 1.01f) {
+                                        scale = 1f
+                                        offset = Offset.Zero
+                                    } else {
+                                        scale = 2.5f
+                                    }
+                                },
+                            )
+                        }
+                        .pointerInput(pageItem.id) {
+                            // Only intercept 2-finger pinch or panning when zoomed in;
+                            // 1-finger horizontal drags at 1x pass straight to HorizontalPager.
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                do {
+                                    val event = awaitPointerEvent()
+                                    val pressedCount = event.changes.count { it.pressed }
+                                    if (pressedCount >= 2 || scale > 1.01f) {
+                                        val zoom = event.calculateZoom()
+                                        val pan = event.calculatePan()
+                                        val nextScale = (scale * zoom).coerceIn(1f, 3.5f)
+                                        scale = nextScale
+                                        if (nextScale > 1.01f) {
+                                            val maxX = (size.width * (nextScale - 1f)) / 2f
+                                            val maxY = (size.height * (nextScale - 1f)) / 2f
+                                            offset = Offset(
+                                                x = (offset.x + pan.x).coerceIn(-maxX, maxX),
+                                                y = (offset.y + pan.y).coerceIn(-maxY, maxY),
+                                            )
+                                        } else {
+                                            offset = Offset.Zero
+                                        }
+                                        event.changes.forEach { it.consume() }
+                                    }
+                                } while (event.changes.any { it.pressed })
+                            }
+                        }
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = offset.x
+                            translationY = offset.y
+                        },
+                )
+            }
+
+            Row(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(top = 8.dp, end = 16.dp)
-                    .size(48.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.Close, contentDescription = "Close")
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color.Black.copy(alpha = 0.50f),
+                ) {
+                    Text(
+                        text = "${pagerState.currentPage + 1} / ${photos.size}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+
+                IconButton(
+                    onClick = onDismiss,
+                    colors = IconButtonDefaults.iconButtonColors(
+                        containerColor = Color.Black.copy(alpha = 0.50f),
+                        contentColor = Color.White,
+                    ),
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Close")
+                }
             }
 
             Column(
@@ -291,7 +397,7 @@ private fun WallpaperPreviewDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                val exifText = item.exif?.summaryLabel().orEmpty()
+                val exifText = currentItem.exif?.summaryLabel().orEmpty()
                 AnimatedVisibility(visible = !statusMessage.isNullOrBlank() || exifText.isNotBlank()) {
                     Surface(
                         shape = RoundedCornerShape(50),
@@ -327,7 +433,7 @@ private fun WallpaperPreviewDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Button(
-                            onClick = onSetWallpaper,
+                            onClick = { onSetWallpaper(currentItem) },
                             enabled = !isBusy,
                             modifier = Modifier
                                 .weight(1f)
@@ -351,7 +457,7 @@ private fun WallpaperPreviewDialog(
                         }
 
                         FilledTonalIconButton(
-                            onClick = onSave,
+                            onClick = { onSave(currentItem) },
                             enabled = !isBusy,
                             shapes = IconButtonDefaults.shapes(),
                             modifier = Modifier.size(50.dp),
