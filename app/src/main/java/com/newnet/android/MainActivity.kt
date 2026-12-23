@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.newnet.android.core.download.UrlValidator
 import com.newnet.android.data.local.AppSettings
+import com.newnet.android.service.KeepAwakeController
 import com.newnet.android.service.NetworkSpeedService
 import com.newnet.android.ui.navigation.NewNetApp
 import com.newnet.android.ui.theme.NewNetTheme
@@ -78,6 +79,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         reconcileLiveSpeedService()
+        lifecycleScope.launch { KeepAwakeController.reconcile(this@MainActivity) }
     }
 
     override fun onNewIntent(intent: Intent) {

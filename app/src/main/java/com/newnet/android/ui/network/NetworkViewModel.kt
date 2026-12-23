@@ -10,6 +10,7 @@ import com.newnet.android.data.network.SpeedTestClient
 import com.newnet.android.data.network.SpeedTestPhase
 import com.newnet.android.data.network.SpeedTestResult
 import com.newnet.android.service.KeepAwakeController
+import com.newnet.android.service.KeepAwakeRuntimeState
 import com.newnet.android.service.LiveTrafficState
 import com.newnet.android.service.NetworkSpeedService
 import kotlinx.coroutines.Job
@@ -25,6 +26,7 @@ data class NetworkUiState(
     val liveTraffic: LiveTrafficState = LiveTrafficState(),
     val liveSpeedEnabled: Boolean = false,
     val keepAwakeEnabled: Boolean = false,
+    val keepAwakeRuntime: KeepAwakeRuntimeState = KeepAwakeRuntimeState(),
 )
 
 class NetworkViewModel(application: Application) : AndroidViewModel(application) {
@@ -36,13 +38,15 @@ class NetworkViewModel(application: Application) : AndroidViewModel(application)
     val uiState: StateFlow<NetworkUiState> = combine(
         speedTestState,
         NetworkSpeedService.trafficState,
+        KeepAwakeController.runtimeState,
         app.settingsStore.settings,
-    ) { test, traffic, settings ->
+    ) { test, traffic, awakeRuntime, settings ->
         NetworkUiState(
             speedTest = test,
             liveTraffic = traffic,
             liveSpeedEnabled = settings.liveSpeedEnabled || traffic.isRunning,
-            keepAwakeEnabled = settings.keepAwakeEnabled,
+            keepAwakeEnabled = settings.keepAwakeEnabled || awakeRuntime.isActive,
+            keepAwakeRuntime = awakeRuntime,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -89,8 +93,25 @@ class NetworkViewModel(application: Application) : AndroidViewModel(application)
 
     fun setKeepAwakeEnabled(enabled: Boolean) {
         viewModelScope.launch {
-            app.settingsStore.setKeepAwakeEnabled(enabled)
-            KeepAwakeController.setEnabled(getApplication(), enabled)
+            if (enabled) {
+                KeepAwakeController.activate(getApplication(), minutes = 0)
+            } else {
+                KeepAwakeController.deactivate(getApplication())
+            }
+        }
+    }
+
+    fun selectKeepAwakePreset(minutes: Int) {
+        viewModelScope.launch {
+            val runtime = uiState.value.keepAwakeRuntime
+            val isTimedActive = uiState.value.keepAwakeEnabled && runtime.remainingSeconds != null
+            if (minutes == 0) {
+                KeepAwakeController.activate(getApplication(), minutes = 0)
+            } else if (isTimedActive) {
+                KeepAwakeController.addMinutes(getApplication(), minutes)
+            } else {
+                KeepAwakeController.activate(getApplication(), minutes)
+            }
         }
     }
 

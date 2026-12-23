@@ -77,6 +77,16 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setKeepAwakeDisableOnLock(enabled: Boolean) {
+        viewModelScope.launch { app.settingsStore.setKeepAwakeDisableOnLock(enabled) }
+    }
+
+    fun setTabOrder(order: List<String>) {
+        viewModelScope.launch {
+            app.settingsStore.setTabOrder(TabVisibility.sanitizeOrder(order))
+        }
+    }
+
     fun moveTabUp(route: String) {
         viewModelScope.launch {
             val current = uiState.value.settings.tabOrder

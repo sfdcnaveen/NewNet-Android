@@ -5,6 +5,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -21,6 +23,9 @@ data class AppSettings(
     val scrobblingEnabled: Boolean = true,
     val liveSpeedEnabled: Boolean = false,
     val keepAwakeEnabled: Boolean = false,
+    val keepAwakeEndEpochMs: Long = 0L,
+    val keepAwakeDurationMinutes: Int = 0,
+    val keepAwakeDisableOnLock: Boolean = true,
     val ytdlpVersion: String = "",
     val lastNotifiedUpdateTag: String = "",
     val skippedUpdateTag: String = "",
@@ -36,6 +41,9 @@ class SettingsStore(private val context: Context) {
         val SCROBBLING_ENABLED = booleanPreferencesKey("scrobbling_enabled")
         val LIVE_SPEED_ENABLED = booleanPreferencesKey("live_speed_enabled")
         val KEEP_AWAKE_ENABLED = booleanPreferencesKey("keep_awake_enabled")
+        val KEEP_AWAKE_END_EPOCH_MS = longPreferencesKey("keep_awake_end_epoch_ms")
+        val KEEP_AWAKE_DURATION_MINUTES = intPreferencesKey("keep_awake_duration_minutes")
+        val KEEP_AWAKE_DISABLE_ON_LOCK = booleanPreferencesKey("keep_awake_disable_on_lock")
         val YTDLP_VERSION = stringPreferencesKey("ytdlp_version")
         val LAST_NOTIFIED_UPDATE_TAG = stringPreferencesKey("last_notified_update_tag")
         val SKIPPED_UPDATE_TAG = stringPreferencesKey("skipped_update_tag")
@@ -52,6 +60,9 @@ class SettingsStore(private val context: Context) {
             scrobblingEnabled = prefs[Keys.SCROBBLING_ENABLED] ?: true,
             liveSpeedEnabled = prefs[Keys.LIVE_SPEED_ENABLED] ?: false,
             keepAwakeEnabled = prefs[Keys.KEEP_AWAKE_ENABLED] ?: false,
+            keepAwakeEndEpochMs = prefs[Keys.KEEP_AWAKE_END_EPOCH_MS] ?: 0L,
+            keepAwakeDurationMinutes = prefs[Keys.KEEP_AWAKE_DURATION_MINUTES] ?: 0,
+            keepAwakeDisableOnLock = prefs[Keys.KEEP_AWAKE_DISABLE_ON_LOCK] ?: true,
             ytdlpVersion = prefs[Keys.YTDLP_VERSION] ?: "",
             lastNotifiedUpdateTag = prefs[Keys.LAST_NOTIFIED_UPDATE_TAG] ?: "",
             skippedUpdateTag = prefs[Keys.SKIPPED_UPDATE_TAG] ?: "",
@@ -80,6 +91,20 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setKeepAwakeEnabled(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.KEEP_AWAKE_ENABLED] = enabled }
+    }
+
+    suspend fun setKeepAwakeSession(enabled: Boolean, endEpochMs: Long, durationMinutes: Int? = null) {
+        context.settingsDataStore.edit {
+            it[Keys.KEEP_AWAKE_ENABLED] = enabled
+            it[Keys.KEEP_AWAKE_END_EPOCH_MS] = endEpochMs
+            if (durationMinutes != null) {
+                it[Keys.KEEP_AWAKE_DURATION_MINUTES] = durationMinutes
+            }
+        }
+    }
+
+    suspend fun setKeepAwakeDisableOnLock(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.KEEP_AWAKE_DISABLE_ON_LOCK] = enabled }
     }
 
     suspend fun setYtdlpVersion(version: String) {

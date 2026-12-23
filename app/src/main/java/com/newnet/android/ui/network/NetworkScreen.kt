@@ -1,5 +1,6 @@
 package com.newnet.android.ui.network
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
@@ -25,6 +27,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.newnet.android.core.network.KeepAwakeTimer
 import com.newnet.android.core.network.SpeedFormatter
 import com.newnet.android.data.network.SpeedTestPhase
 
@@ -209,13 +213,38 @@ fun NetworkScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                     )
+                    val awakeStatus = if (state.keepAwakeEnabled) {
+                        KeepAwakeTimer.formatRemaining(state.keepAwakeRuntime.remainingSeconds)
+                    } else {
+                        "Off"
+                    }
                     UtilityToggleRow(
                         icon = Icons.Rounded.Coffee,
                         title = "Keep Awake",
-                        status = if (state.keepAwakeEnabled) "On" else "Off",
+                        status = awakeStatus,
                         checked = state.keepAwakeEnabled,
                         onCheckedChange = viewModel::setKeepAwakeEnabled,
                     )
+                    // macOS NewNet-style timer pills (become additive +15m/+30m/+1h/+2h while timed)
+                    val isTimedActive = state.keepAwakeEnabled && state.keepAwakeRuntime.remainingSeconds != null
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        KeepAwakeTimer.PRESET_MINUTES.forEach { mins ->
+                            val isIndefiniteActive = state.keepAwakeEnabled &&
+                                state.keepAwakeRuntime.remainingSeconds == null &&
+                                mins == 0
+                            FilterChip(
+                                selected = isIndefiniteActive,
+                                onClick = { viewModel.selectKeepAwakePreset(mins) },
+                                label = { Text(KeepAwakeTimer.presetLabel(mins, isTimedActive)) },
+                            )
+                        }
+                    }
                 }
             }
         }

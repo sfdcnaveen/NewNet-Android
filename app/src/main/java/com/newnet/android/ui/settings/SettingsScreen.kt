@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,9 +19,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MusicNote
@@ -49,18 +50,29 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.newnet.android.BuildConfig
 import com.newnet.android.core.navigation.TabVisibility
@@ -314,75 +326,48 @@ fun SettingsScreen(
         }
 
         item(key = "tabs_card") {
-            val metaByRoute = mapOf(
-                TabVisibility.ROUTE_NETWORK to ("Network" to Icons.Rounded.Speed),
-                TabVisibility.ROUTE_DOWNLOADS to ("Downloads" to Icons.Rounded.Download),
-                TabVisibility.ROUTE_MUSIC to ("Music" to Icons.Rounded.MusicNote),
-                TabVisibility.ROUTE_WALLPAPERS to ("Wallpapers" to Icons.Rounded.Wallpaper),
+            DraggableTabsCard(
+                tabOrder = state.settings.tabOrder,
+                enabledTabs = state.settings.enabledTabs,
+                onToggleTab = viewModel::toggleTab,
+                onReorder = viewModel::setTabOrder,
+                onMoveUp = viewModel::moveTabUp,
+                onMoveDown = viewModel::moveTabDown,
             )
-            val orderedRoutes = TabVisibility.sanitizeOrder(state.settings.tabOrder)
+        }
+
+        item(key = "keep_awake_header") {
+            SectionHeader(title = "Keep Awake")
+        }
+
+        item(key = "keep_awake_card") {
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column {
-                    orderedRoutes.forEachIndexed { index, route ->
-                        val (label, icon) = metaByRoute[route] ?: return@forEachIndexed
-                        val isEnabled = route in state.settings.enabledTabs
-                        val canToggle = TabVisibility.canDisable(state.settings.enabledTabs, route)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = if (isEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.weight(1f),
-                            )
-                            IconButton(
-                                onClick = { viewModel.moveTabUp(route) },
-                                enabled = index > 0,
-                                modifier = Modifier.size(40.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ArrowUpward,
-                                    contentDescription = "Move $label up",
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                            IconButton(
-                                onClick = { viewModel.moveTabDown(route) },
-                                enabled = index < orderedRoutes.lastIndex,
-                                modifier = Modifier.size(40.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ArrowDownward,
-                                    contentDescription = "Move $label down",
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                            Switch(
-                                checked = isEnabled,
-                                enabled = canToggle,
-                                onCheckedChange = { viewModel.toggleTab(route) },
-                                modifier = Modifier
-                                    .padding(end = 4.dp)
-                                    .semantics { contentDescription = "$label tab" },
-                            )
-                        }
-                        if (index < orderedRoutes.lastIndex) {
-                            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                        }
-                    }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Coffee,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = "Disable when locked",
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = state.settings.keepAwakeDisableOnLock,
+                        onCheckedChange = viewModel::setKeepAwakeDisableOnLock,
+                        modifier = Modifier.semantics { contentDescription = "Disable Keep Awake when locked" },
+                    )
                 }
             }
         }
@@ -558,6 +543,178 @@ fun SettingsScreen(
             onDismiss = viewModel::dismissListenBrainzDialog,
             onConnect = viewModel::connectListenBrainz,
         )
+    }
+}
+
+@Composable
+private fun DraggableTabsCard(
+    tabOrder: List<String>,
+    enabledTabs: Set<String>,
+    onToggleTab: (String) -> Unit,
+    onReorder: (List<String>) -> Unit,
+    onMoveUp: (String) -> Unit,
+    onMoveDown: (String) -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    val metaByRoute = remember {
+        mapOf(
+            TabVisibility.ROUTE_NETWORK to ("Network" to Icons.Rounded.Speed),
+            TabVisibility.ROUTE_DOWNLOADS to ("Downloads" to Icons.Rounded.Download),
+            TabVisibility.ROUTE_MUSIC to ("Music" to Icons.Rounded.MusicNote),
+            TabVisibility.ROUTE_WALLPAPERS to ("Wallpapers" to Icons.Rounded.Wallpaper),
+        )
+    }
+
+    var localOrder by remember(tabOrder) { mutableStateOf(TabVisibility.sanitizeOrder(tabOrder)) }
+    var draggingRoute by remember { mutableStateOf<String?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    var rowHeightPx by remember { mutableIntStateOf(160) }
+
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(localOrder.size) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { startOffset ->
+                            if (rowHeightPx <= 0 || localOrder.isEmpty()) return@detectDragGesturesAfterLongPress
+                            val idx = (startOffset.y / rowHeightPx).toInt()
+                                .coerceIn(0, localOrder.lastIndex)
+                            draggingRoute = localOrder[idx]
+                            dragOffsetY = 0f
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        },
+                        onDragEnd = {
+                            val finalOrder = localOrder
+                            draggingRoute = null
+                            dragOffsetY = 0f
+                            onReorder(finalOrder)
+                        },
+                        onDragCancel = {
+                            draggingRoute = null
+                            dragOffsetY = 0f
+                            localOrder = TabVisibility.sanitizeOrder(tabOrder)
+                        },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            val activeRoute = draggingRoute ?: return@detectDragGesturesAfterLongPress
+                            dragOffsetY += dragAmount.y
+                            val currentIdx = localOrder.indexOf(activeRoute)
+                            if (currentIdx < 0 || rowHeightPx <= 0) return@detectDragGesturesAfterLongPress
+                            val threshold = rowHeightPx * 0.55f
+                            if (dragOffsetY > threshold && currentIdx < localOrder.lastIndex) {
+                                val next = localOrder.toMutableList()
+                                next[currentIdx] = next[currentIdx + 1]
+                                next[currentIdx + 1] = activeRoute
+                                localOrder = next
+                                dragOffsetY -= rowHeightPx
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            } else if (dragOffsetY < -threshold && currentIdx > 0) {
+                                val next = localOrder.toMutableList()
+                                next[currentIdx] = next[currentIdx - 1]
+                                next[currentIdx - 1] = activeRoute
+                                localOrder = next
+                                dragOffsetY += rowHeightPx
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        },
+                    )
+                },
+        ) {
+            localOrder.forEachIndexed { index, route ->
+                val meta = metaByRoute[route]
+                if (meta != null) key(route) {
+                    val (label, icon) = meta
+                    val isEnabled = route in enabledTabs
+                    val canToggle = TabVisibility.canDisable(enabledTabs, route)
+                    val isDragging = draggingRoute == route
+
+                    Surface(
+                        color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+                        shape = if (isDragging) RoundedCornerShape(18.dp) else RoundedCornerShape(0.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .zIndex(if (isDragging) 1f else 0f)
+                            .onSizeChanged { size ->
+                                if (size.height > 0 && draggingRoute == null) {
+                                    rowHeightPx = size.height
+                                }
+                            }
+                            .graphicsLayer {
+                                translationY = if (isDragging) dragOffsetY else 0f
+                                val scale = if (isDragging) 1.02f else 1f
+                                scaleX = scale
+                                scaleY = scale
+                                shadowElevation = if (isDragging) 12f else 0f
+                            }
+                            .semantics {
+                                customActions = buildList {
+                                    if (index > 0) {
+                                        add(CustomAccessibilityAction("Move $label up") {
+                                            onMoveUp(route)
+                                            true
+                                        })
+                                    }
+                                    if (index < localOrder.lastIndex) {
+                                        add(CustomAccessibilityAction("Move $label down") {
+                                            onMoveDown(route)
+                                            true
+                                        })
+                                    }
+                                }
+                            },
+                    ) {
+                        Column {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DragHandle,
+                                    contentDescription = "Reorder $label",
+                                    tint = if (isDragging) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                    },
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (isEnabled) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Switch(
+                                    checked = isEnabled,
+                                    enabled = canToggle,
+                                    onCheckedChange = { onToggleTab(route) },
+                                    modifier = Modifier.semantics { contentDescription = "$label tab" },
+                                )
+                            }
+                            if (index < localOrder.lastIndex && !isDragging) {
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
