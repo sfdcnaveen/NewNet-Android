@@ -18,9 +18,10 @@ A clean, privacy-first everyday utility app for Android — the mobile companion
 ## Features
 
 - **Media Downloader (yt-dlp)** — Save videos, audio (MP3, M4A, Opus), GIFs, and ringtones from YouTube and other social media platforms. Share any link directly from another app, choose your quality or trim a clip, and play finished downloads right from the list.
+- **Torrents** — Download torrents using magnet links or `.torrent` files in a dedicated tab, with live speeds, pause/resume controls, and built-in file opening.
 - **Music Scrobbling** — Automatically track what you listen to on **Last.fm** and **ListenBrainz (MusicBrainz)** with a clean Now Playing view and recent listening history.
-- **Internet Speed Test** — Check your ping, download, and upload speeds anytime, with an optional live speed readout in your notification shade.
-- **Stay Awake** — Keep your screen from turning off whenever you need it, right from the app or your Quick Settings panel.
+- **Internet Speed Test** — Check your ping, download, and upload speeds anytime from the app or right from the home screen widget, with an optional live speed readout in your notification shade.
+- **Stay Awake** — Keep your screen from turning off with quick timers, a Quick Settings tile with a live countdown, and home screen widgets.
 - **Wallpapers** — Browse and apply photography from [Naveen Photography Portfolio](https://naveen-photography-portfolio.vercel.app) using your phone's built-in wallpaper picker, or save originals to your gallery.
 
 ---

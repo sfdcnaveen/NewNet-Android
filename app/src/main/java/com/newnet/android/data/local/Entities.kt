@@ -54,3 +54,24 @@ data class CommandTemplateEntity(
     val args: String,
     val createdAtEpochMs: Long = System.currentTimeMillis(),
 )
+
+@Entity(tableName = "torrents")
+data class TorrentEntity(
+    @PrimaryKey val infoHash: String,
+    val name: String,
+    val sourceUri: String,
+    val saveDir: String,
+    val status: String, // METADATA, QUEUED, CHECKING, DOWNLOADING, SEEDING, PAUSED, COMPLETED, ERROR
+    val progress: Float = 0f,
+    val totalBytes: Long = 0L,
+    val downloadedBytes: Long = 0L,
+    val downloadRateBps: Long = 0L,
+    val uploadRateBps: Long = 0L,
+    val numPeers: Int = 0,
+    val numSeeds: Int = 0,
+    val sequential: Boolean = false,
+    val autoStopSeeding: Boolean = true,
+    val outputUri: String? = null,
+    val errorMessage: String? = null,
+    val createdAtEpochMs: Long = System.currentTimeMillis(),
+)

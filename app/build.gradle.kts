@@ -14,8 +14,8 @@ android {
         applicationId = "com.newnet.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.2.7"
+        versionCode = 14
+        versionName = "0.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -120,6 +120,10 @@ dependencies {
 
     implementation(libs.youtubedl.library)
     implementation(libs.youtubedl.ffmpeg)
+
+    implementation(libs.libtorrent4j.core)
+    implementation(libs.libtorrent4j.arm64)
+    implementation(libs.libtorrent4j.arm)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

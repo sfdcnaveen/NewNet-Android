@@ -22,6 +22,7 @@
             android:tint="@color/widget_primary" />
 
         <TextView
+            android:id="@+id/tv_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
@@ -46,6 +47,18 @@
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/pb_speed_test"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_marginTop="8dp"
+        android:max="100"
+        android:progress="0"
+        android:progressBackgroundTint="@color/widget_surface_inner"
+        android:progressTint="@color/widget_primary"
+        android:visibility="gone" />
 
     <LinearLayout
         android:layout_width="match_parent"

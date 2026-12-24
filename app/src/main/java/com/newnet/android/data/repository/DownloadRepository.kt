@@ -13,6 +13,7 @@ import com.newnet.android.core.download.MediaInfoSummary
 import com.newnet.android.core.download.SealDownloadOptions
 import com.newnet.android.core.download.TrimRange
 import com.newnet.android.core.download.UrlValidator
+import com.newnet.android.core.network.FriendlyNetworkError
 import com.newnet.android.data.local.CommandTemplateEntity
 import com.newnet.android.data.local.DownloadEntity
 import com.newnet.android.data.local.NewNetDatabase
@@ -260,6 +261,8 @@ class DownloadRepository(
             val status = YoutubeDL.getInstance().updateYoutubeDL(context, updateChannel)
             val ver = YoutubeDL.getInstance().version(context).orEmpty()
             "${status?.name ?: "OK"}${if (ver.isNotBlank()) " · $ver" else ""}"
+        }.recoverCatching { err ->
+            throw java.io.IOException(FriendlyNetworkError.from(err), err)
         }
     }
 }

@@ -3,12 +3,14 @@ package com.newnet.android.ui.navigation
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
@@ -28,11 +30,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
@@ -89,6 +93,8 @@ import com.newnet.android.ui.network.NetworkViewModel
 import com.newnet.android.ui.settings.SettingsScreen
 import com.newnet.android.ui.settings.SettingsViewModel
 import com.newnet.android.ui.theme.LocalReducedMotion
+import com.newnet.android.ui.torrents.TorrentsScreen
+import com.newnet.android.ui.torrents.TorrentsViewModel
 import com.newnet.android.ui.update.AppUpdateViewModel
 import com.newnet.android.ui.update.UpdateAvailableDialog
 import com.newnet.android.ui.wallpapers.WallpaperViewModel
@@ -102,6 +108,7 @@ enum class TopDestination(
 ) {
     NETWORK("network", "Network", Icons.Rounded.Speed, Icons.Outlined.Speed),
     DOWNLOADS("downloads", "Downloads", Icons.Rounded.Download, Icons.Outlined.Download),
+    TORRENTS("torrents", "Torrents", Icons.Rounded.Hub, Icons.Outlined.Hub),
     MUSIC("music", "Music", Icons.Rounded.MusicNote, Icons.Outlined.MusicNote),
     WALLPAPERS("wallpapers", "Wallpapers", Icons.Rounded.Wallpaper, Icons.Outlined.Wallpaper),
 }
@@ -114,14 +121,16 @@ fun NewNetApp(
     tabOrder: List<String>,
     sharedUrl: String?,
     onSharedUrlConsumed: () -> Unit,
+    sharedMagnet: String? = null,
+    onSharedMagnetConsumed: () -> Unit = {},
+    sharedTorrentUri: Uri? = null,
+    onSharedTorrentUriConsumed: () -> Unit = {},
     openSettingsRequest: Boolean,
     onOpenSettingsConsumed: () -> Unit,
     showUpdateDialogRequest: Boolean,
     onShowUpdateDialogConsumed: () -> Unit,
     openTabRequest: String? = null,
     onOpenTabConsumed: () -> Unit = {},
-    pasteDownloadRequest: Boolean = false,
-    onPasteDownloadConsumed: () -> Unit = {},
     onRequestNotificationPermission: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -129,6 +138,7 @@ fun NewNetApp(
     val navController = rememberNavController()
     val musicViewModel: MusicViewModel = viewModel()
     val downloadsViewModel: DownloadsViewModel = viewModel()
+    val torrentsViewModel: TorrentsViewModel = viewModel()
     val networkViewModel: NetworkViewModel = viewModel()
     val wallpaperViewModel: WallpaperViewModel = viewModel()
     val settingsViewModel: SettingsViewModel = viewModel()
@@ -204,6 +214,34 @@ fun NewNetApp(
         }
     }
 
+    LaunchedEffect(sharedMagnet, backStack != null) {
+        if (!sharedMagnet.isNullOrBlank() && backStack != null) {
+            torrentsViewModel.addMagnetDirect(sharedMagnet)
+            runCatching {
+                navController.navigate(TopDestination.TORRENTS.route) {
+                    popUpTo(initialStartRoute) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            }
+            onSharedMagnetConsumed()
+        }
+    }
+
+    LaunchedEffect(sharedTorrentUri, backStack != null) {
+        if (sharedTorrentUri != null && backStack != null) {
+            torrentsViewModel.addTorrentFile(sharedTorrentUri)
+            runCatching {
+                navController.navigate(TopDestination.TORRENTS.route) {
+                    popUpTo(initialStartRoute) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            }
+            onSharedTorrentUriConsumed()
+        }
+    }
+
     LaunchedEffect(openSettingsRequest, backStack != null) {
         if (openSettingsRequest && backStack != null) {
             runCatching {
@@ -227,23 +265,6 @@ fun NewNetApp(
         }
     }
 
-    LaunchedEffect(pasteDownloadRequest, backStack != null) {
-        if (pasteDownloadRequest && backStack != null) {
-            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-            val primary = cm?.primaryClip
-            val raw = if (primary != null && primary.itemCount > 0) {
-                primary.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-            } else {
-                ""
-            }
-            val extracted = com.newnet.android.core.download.UrlValidator.extractFirstHttpsUrl(raw) ?: raw.trim()
-            if (extracted.isNotBlank()) {
-                downloadsViewModel.setUrl(extracted)
-            }
-            onPasteDownloadConsumed()
-        }
-    }
-
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
@@ -256,6 +277,7 @@ fun NewNetApp(
             val title = when (currentRoute) {
                 TopDestination.NETWORK.route -> "Network"
                 TopDestination.DOWNLOADS.route -> "Downloads"
+                TopDestination.TORRENTS.route -> "Torrents"
                 TopDestination.MUSIC.route -> "Music"
                 TopDestination.WALLPAPERS.route -> "Wallpapers"
                 ROUTE_SETTINGS -> "Settings"
@@ -317,10 +339,16 @@ fun NewNetApp(
                 startDestination = initialStartRoute,
                 modifier = Modifier.fillMaxSize(),
                 enterTransition = {
-                    if (reducedMotion) fadeIn() else fadeIn() + scaleIn(initialScale = 0.97f)
+                    if (reducedMotion) EnterTransition.None else fadeIn(animationSpec = tween(140))
                 },
                 exitTransition = {
-                    if (reducedMotion) fadeOut() else fadeOut() + scaleOut(targetScale = 0.985f)
+                    if (reducedMotion) ExitTransition.None else fadeOut(animationSpec = tween(100))
+                },
+                popEnterTransition = {
+                    if (reducedMotion) EnterTransition.None else fadeIn(animationSpec = tween(140))
+                },
+                popExitTransition = {
+                    if (reducedMotion) ExitTransition.None else fadeOut(animationSpec = tween(100))
                 },
             ) {
                 composable(TopDestination.NETWORK.route) {
@@ -331,6 +359,9 @@ fun NewNetApp(
                 }
                 composable(TopDestination.DOWNLOADS.route) {
                     DownloadsScreen(viewModel = downloadsViewModel)
+                }
+                composable(TopDestination.TORRENTS.route) {
+                    TorrentsScreen(viewModel = torrentsViewModel)
                 }
                 composable(TopDestination.MUSIC.route) {
                     MusicScreen(
@@ -387,8 +418,8 @@ fun NewNetApp(
             // Shiori-inspired M3 Expressive floating bottom toolbar overlay (hidden when only 1 tab is enabled).
             AnimatedVisibility(
                 visible = !isSettings && !imeVisible && visibleDestinations.size > 1,
-                enter = slideInVertically { it } + fadeIn(),
-                exit = slideOutVertically { it } + fadeOut(),
+                enter = if (reducedMotion) EnterTransition.None else slideInVertically(tween(180)) { it } + fadeIn(tween(150)),
+                exit = if (reducedMotion) ExitTransition.None else slideOutVertically(tween(140)) { it } + fadeOut(tween(110)),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
@@ -397,6 +428,7 @@ fun NewNetApp(
                 FloatingNavToolbar(
                     destinations = visibleDestinations,
                     currentRoute = currentRoute,
+                    reducedMotion = reducedMotion,
                     scrollBehavior = if (reducedMotion) null else toolbarScrollBehavior,
                     onNavigate = { dest ->
                         runCatching {
@@ -438,6 +470,7 @@ fun NewNetApp(
 private fun FloatingNavToolbar(
     destinations: List<TopDestination>,
     currentRoute: String,
+    reducedMotion: Boolean,
     scrollBehavior: androidx.compose.material3.FloatingToolbarScrollBehavior?,
     onNavigate: (TopDestination) -> Unit,
 ) {
@@ -447,7 +480,8 @@ private fun FloatingNavToolbar(
     HorizontalFloatingToolbar(
         expanded = true,
         scrollBehavior = scrollBehavior,
-        expandedShadowElevation = 6.dp,
+        expandedShadowElevation = 3.dp,
+        collapsedShadowElevation = 2.dp,
         colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
             toolbarContainerColor = scheme.surfaceContainerHigh,
             toolbarContentColor = scheme.onSurfaceVariant,
@@ -461,12 +495,22 @@ private fun FloatingNavToolbar(
                 val isSelected = currentRoute == dest.route
                 val containerColor by animateColorAsState(
                     targetValue = if (isSelected) scheme.primaryContainer else Color.Transparent,
+                    animationSpec = tween(durationMillis = if (reducedMotion) 0 else 150),
                     label = "toolbar_pill_bg",
                 )
                 val contentColor by animateColorAsState(
                     targetValue = if (isSelected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                    animationSpec = tween(durationMillis = if (reducedMotion) 0 else 150),
                     label = "toolbar_pill_fg",
                 )
+                val onClick = remember(dest.route, isSelected) {
+                    {
+                        if (!isSelected) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onNavigate(dest)
+                        }
+                    }
+                }
                 Surface(
                     shape = CircleShape,
                     color = containerColor,
@@ -477,19 +521,10 @@ private fun FloatingNavToolbar(
                             this.selected = isSelected
                             contentDescription = dest.label
                         }
-                        .clickable(
-                            role = Role.Tab,
-                            onClick = {
-                                if (!isSelected) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onNavigate(dest)
-                                }
-                            },
-                        )
-                        .animateContentSize(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
+                        .clickable(role = Role.Tab, onClick = onClick),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = if (isSelected) 16.dp else 14.dp),
+                        modifier = Modifier.padding(horizontal = if (isSelected) 13.dp else 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
                     ) {
@@ -499,15 +534,21 @@ private fun FloatingNavToolbar(
                             tint = contentColor,
                             modifier = Modifier.size(22.dp),
                         )
-                        if (isSelected) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = dest.label,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = contentColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        AnimatedVisibility(
+                            visible = isSelected,
+                            enter = if (reducedMotion) EnterTransition.None else fadeIn(tween(130)) + expandHorizontally(tween(150)),
+                            exit = if (reducedMotion) ExitTransition.None else fadeOut(tween(90)) + shrinkHorizontally(tween(130)),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = dest.label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = contentColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }

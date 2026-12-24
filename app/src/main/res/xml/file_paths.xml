@@ -4,4 +4,5 @@
     <cache-path name="wallpapers_cache" path="wallpapers/" />
     <cache-path name="updates_cache" path="updates/" />
     <files-path name="downloads_files" path="downloads/" />
+    <external-files-path name="torrents_ext" path="Download/torrents/" />
 </paths>

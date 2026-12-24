@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.newnet.android.NewNetApplication
+import com.newnet.android.core.network.FriendlyNetworkError
 import com.newnet.android.core.update.AvailableAppUpdate
 import com.newnet.android.data.network.UpdateCheckResult
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,7 @@ data class AppUpdateUiState(
     val progress: Float = 0f,
     val status: String? = null,
     val error: String? = null,
+    val isOnline: Boolean = true,
     val availableUpdate: AvailableAppUpdate? = null,
     val showDialog: Boolean = false,
     val pendingInstallIntent: Intent? = null,
@@ -30,12 +32,30 @@ data class AppUpdateUiState(
  */
 class AppUpdateViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as NewNetApplication
-    private val _state = MutableStateFlow(AppUpdateUiState())
+    private val _state = MutableStateFlow(
+        AppUpdateUiState(isOnline = app.connectivityMonitor.checkCurrentlyOnline()),
+    )
     val state: StateFlow<AppUpdateUiState> = _state.asStateFlow()
 
     private var launchCheckDone = false
 
+    init {
+        viewModelScope.launch {
+            app.connectivityMonitor.isOnline.collect { online ->
+                val prev = _state.value
+                _state.value = prev.copy(
+                    isOnline = online,
+                    error = if (online && prev.error == "No internet") null else prev.error,
+                )
+            }
+        }
+    }
+
     fun checkOnLaunchIfNeeded(forceShowDialog: Boolean = false) {
+        if (!app.connectivityMonitor.checkCurrentlyOnline()) {
+            _state.value = _state.value.copy(isOnline = false)
+            return
+        }
         if (forceShowDialog) {
             val existing = _state.value.availableUpdate
             if (existing != null) {
@@ -51,6 +71,10 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun checkManually() {
+        if (!app.connectivityMonitor.checkCurrentlyOnline()) {
+            _state.value = _state.value.copy(isOnline = false, error = null, status = "No internet")
+            return
+        }
         checkForUpdate(silentOnUpToDateOrError = false, openDialogIfAvailable = true, ignoreSkipped = true)
     }
 
@@ -90,7 +114,7 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
                 is UpdateCheckResult.Failure -> {
                     _state.value = _state.value.copy(
                         checking = false,
-                        error = if (silentOnUpToDateOrError) null else res.message,
+                        error = if (silentOnUpToDateOrError) null else FriendlyNetworkError.fromMessage(res.message),
                     )
                 }
             }
@@ -136,7 +160,7 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
             }.onFailure { err ->
                 _state.value = _state.value.copy(
                     downloading = false,
-                    error = err.message ?: "Download failed",
+                    error = FriendlyNetworkError.from(err),
                 )
             }
         }

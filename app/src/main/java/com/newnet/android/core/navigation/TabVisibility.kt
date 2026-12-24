@@ -7,12 +7,14 @@ package com.newnet.android.core.navigation
 object TabVisibility {
     const val ROUTE_NETWORK = "network"
     const val ROUTE_DOWNLOADS = "downloads"
+    const val ROUTE_TORRENTS = "torrents"
     const val ROUTE_MUSIC = "music"
     const val ROUTE_WALLPAPERS = "wallpapers"
 
     val ORDERED_ROUTES: List<String> = listOf(
         ROUTE_NETWORK,
         ROUTE_DOWNLOADS,
+        ROUTE_TORRENTS,
         ROUTE_MUSIC,
         ROUTE_WALLPAPERS,
     )

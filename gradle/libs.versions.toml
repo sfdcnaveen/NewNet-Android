@@ -17,6 +17,7 @@ okhttp = "5.3.2"
 coil = "3.4.0"
 palette = "1.1.0"
 youtubedl = "0.18.1"
+libtorrent4j = "2.1.0-39"
 junit = "4.13.2"
 
 [libraries]
@@ -56,6 +57,10 @@ coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp"
 
 youtubedl-library = { group = "io.github.junkfood02.youtubedl-android", name = "library", version.ref = "youtubedl" }
 youtubedl-ffmpeg = { group = "io.github.junkfood02.youtubedl-android", name = "ffmpeg", version.ref = "youtubedl" }
+
+libtorrent4j-core = { group = "org.libtorrent4j", name = "libtorrent4j", version.ref = "libtorrent4j" }
+libtorrent4j-arm64 = { group = "org.libtorrent4j", name = "libtorrent4j-android-arm64", version.ref = "libtorrent4j" }
+libtorrent4j-arm = { group = "org.libtorrent4j", name = "libtorrent4j-android-arm", version.ref = "libtorrent4j" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 

@@ -45,6 +45,18 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="magnet" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:mimeType="application/x-bittorrent" />
+            </intent-filter>
         </activity>
 
         <service
@@ -59,6 +71,11 @@
 
         <service
             android:name=".service.DownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name=".service.TorrentService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
@@ -97,7 +114,6 @@
             android:label="Keep Awake">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.newnet.android.widget.KEEP_AWAKE_TOGGLE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -110,8 +126,6 @@
             android:label="Keep Awake Timers">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.newnet.android.widget.KEEP_AWAKE_TOGGLE" />
-                <action android:name="com.newnet.android.widget.KEEP_AWAKE_PRESET" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -124,23 +138,10 @@
             android:label="Internet Speed">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.newnet.android.widget.NETWORK_TOGGLE_LIVE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_network_speed_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.YtDlpWidgetProvider"
-            android:exported="true"
-            android:label="yt-dlp Downloader">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_ytdlp_info" />
         </receiver>
 
         <provider

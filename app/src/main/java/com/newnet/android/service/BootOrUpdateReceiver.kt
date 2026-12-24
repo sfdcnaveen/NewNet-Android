@@ -37,7 +37,6 @@ class BootOrUpdateReceiver : BroadcastReceiver() {
                 }
                 com.newnet.android.widget.KeepAwakeWidgetHelper.refreshAll(app)
                 com.newnet.android.widget.NetworkSpeedWidgetProvider.refreshAll(app)
-                com.newnet.android.widget.YtDlpWidgetProvider.refreshAll(app)
             } finally {
                 pendingResult.finish()
             }

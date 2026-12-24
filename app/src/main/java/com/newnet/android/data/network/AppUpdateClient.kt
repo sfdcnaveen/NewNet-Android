@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
 import com.newnet.android.BuildConfig
+import com.newnet.android.core.network.FriendlyNetworkError
 import com.newnet.android.core.update.AppUpdateChecker
 import com.newnet.android.core.update.AvailableAppUpdate
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +54,7 @@ class AppUpdateClient(
                 }
             }
         }.getOrElse {
-            UpdateCheckResult.Failure(it.message ?: "Network error")
+            UpdateCheckResult.Failure(FriendlyNetworkError.from(it))
         }
     }
 
@@ -95,6 +96,9 @@ class AppUpdateClient(
                             if (read == -1) break
                             output.write(buffer, 0, read)
                             downloaded += read
+                            if (downloaded > MAX_APK_BYTES) {
+                                throw IOException("Update exceeds safe size limit")
+                            }
                             if (totalLength > 0L) {
                                 onProgress((downloaded.toFloat() / totalLength).coerceIn(0f, 1f))
                             }
@@ -113,6 +117,12 @@ class AppUpdateClient(
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+        }.recoverCatching { err ->
+            throw IOException(FriendlyNetworkError.from(err), err)
         }
+    }
+
+    companion object {
+        private const val MAX_APK_BYTES = 250L * 1024L * 1024L
     }
 }

@@ -8,8 +8,10 @@ import com.newnet.android.data.local.NewNetDatabase
 import com.newnet.android.data.local.SecureTokenStore
 import com.newnet.android.data.local.SettingsStore
 import com.newnet.android.data.network.AppUpdateClient
+import com.newnet.android.data.network.NetworkConnectivityMonitor
 import com.newnet.android.data.repository.DownloadRepository
 import com.newnet.android.data.repository.ScrobbleRepository
+import com.newnet.android.data.repository.TorrentRepository
 import com.newnet.android.data.repository.WallpaperRepository
 import com.newnet.android.service.UpdateCheckWorker
 
@@ -25,9 +27,13 @@ class NewNetApplication : Application() {
         private set
     lateinit var downloadRepository: DownloadRepository
         private set
+    lateinit var torrentRepository: TorrentRepository
+        private set
     lateinit var wallpaperRepository: WallpaperRepository
         private set
     lateinit var appUpdateClient: AppUpdateClient
+        private set
+    lateinit var connectivityMonitor: NetworkConnectivityMonitor
         private set
 
     override fun onCreate() {
@@ -37,8 +43,10 @@ class NewNetApplication : Application() {
         tokenStore = SecureTokenStore(this)
         scrobbleRepository = ScrobbleRepository(this, database, tokenStore)
         downloadRepository = DownloadRepository(this, database)
+        torrentRepository = TorrentRepository(this, database)
         wallpaperRepository = WallpaperRepository(this)
         appUpdateClient = AppUpdateClient(this)
+        connectivityMonitor = NetworkConnectivityMonitor(this)
         createNotificationChannels()
         UpdateCheckWorker.schedule(this)
     }
@@ -49,6 +57,11 @@ class NewNetApplication : Application() {
         val downloads = NotificationChannel(
             CHANNEL_DOWNLOADS,
             getString(R.string.channel_downloads),
+            NotificationManager.IMPORTANCE_LOW,
+        )
+        val torrents = NotificationChannel(
+            CHANNEL_TORRENTS,
+            getString(R.string.channel_torrents),
             NotificationManager.IMPORTANCE_LOW,
         )
         val speed = NotificationChannel(
@@ -71,11 +84,12 @@ class NewNetApplication : Application() {
             NotificationManager.IMPORTANCE_DEFAULT,
         )
 
-        manager.createNotificationChannels(listOf(downloads, speed, keepAwake, updates))
+        manager.createNotificationChannels(listOf(downloads, torrents, speed, keepAwake, updates))
     }
 
     companion object {
         const val CHANNEL_DOWNLOADS = "newnet_downloads"
+        const val CHANNEL_TORRENTS = "newnet_torrents"
         const val CHANNEL_NETWORK_SPEED = "newnet_network_speed"
         const val CHANNEL_KEEP_AWAKE = "newnet_keep_awake"
         const val CHANNEL_UPDATES = "newnet_updates"

@@ -22,6 +22,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.newnet.android.core.download.UrlValidator
+import com.newnet.android.core.torrent.TorrentUtils
 import com.newnet.android.data.local.AppSettings
 import com.newnet.android.service.KeepAwakeController
 import com.newnet.android.service.NetworkSpeedService
@@ -34,10 +35,11 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
 
     private var sharedUrl by mutableStateOf<String?>(null)
+    private var sharedMagnet by mutableStateOf<String?>(null)
+    private var sharedTorrentUri by mutableStateOf<android.net.Uri?>(null)
     private var openSettingsRequest by mutableStateOf(false)
     private var showUpdateDialogRequest by mutableStateOf(false)
     private var openTabRequest by mutableStateOf<String?>(null)
-    private var pasteDownloadRequest by mutableStateOf(false)
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -96,14 +98,16 @@ class MainActivity : ComponentActivity() {
                     tabOrder = settings.tabOrder,
                     sharedUrl = sharedUrl,
                     onSharedUrlConsumed = { sharedUrl = null },
+                    sharedMagnet = sharedMagnet,
+                    onSharedMagnetConsumed = { sharedMagnet = null },
+                    sharedTorrentUri = sharedTorrentUri,
+                    onSharedTorrentUriConsumed = { sharedTorrentUri = null },
                     openSettingsRequest = openSettingsRequest,
                     onOpenSettingsConsumed = { openSettingsRequest = false },
                     showUpdateDialogRequest = showUpdateDialogRequest,
                     onShowUpdateDialogConsumed = { showUpdateDialogRequest = false },
                     openTabRequest = openTabRequest,
                     onOpenTabConsumed = { openTabRequest = null },
-                    pasteDownloadRequest = pasteDownloadRequest,
-                    onPasteDownloadConsumed = { pasteDownloadRequest = false },
                     onRequestNotificationPermission = ::requestNotificationPermissionIfNeeded,
                 )
             }
@@ -161,10 +165,19 @@ class MainActivity : ComponentActivity() {
             openTabRequest = tab
             intent.removeExtra(EXTRA_OPEN_TAB)
         }
-        if (intent.getBooleanExtra(EXTRA_PASTE_DOWNLOAD, false)) {
-            pasteDownloadRequest = true
-            openTabRequest = "downloads"
-            intent.removeExtra(EXTRA_PASTE_DOWNLOAD)
+        if (intent.action == Intent.ACTION_VIEW) {
+            val data = intent.data
+            if (data != null && data.scheme?.equals("magnet", ignoreCase = true) == true) {
+                sharedMagnet = data.toString()
+                openTabRequest = "torrents"
+                intent.action = Intent.ACTION_MAIN
+                intent.data = null
+            } else if (data != null && (intent.type == "application/x-bittorrent" || data.path?.endsWith(".torrent", ignoreCase = true) == true)) {
+                sharedTorrentUri = data
+                openTabRequest = "torrents"
+                intent.action = Intent.ACTION_MAIN
+                intent.data = null
+            }
         }
         if (intent.action == Intent.ACTION_SEND) {
             val mime = intent.type.orEmpty()
@@ -177,9 +190,16 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                UrlValidator.extractFirstHttpsUrl(rawText)?.let { url ->
-                    sharedUrl = url
+                val magnet = TorrentUtils.extractFirstMagnetUri(rawText)
+                if (magnet != null) {
+                    sharedMagnet = magnet
+                    openTabRequest = "torrents"
                     intent.action = Intent.ACTION_MAIN
+                } else {
+                    UrlValidator.extractFirstHttpsUrl(rawText)?.let { url ->
+                        sharedUrl = url
+                        intent.action = Intent.ACTION_MAIN
+                    }
                 }
             }
         }
@@ -201,6 +221,5 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_SETTINGS = "open_settings"
         const val EXTRA_SHOW_UPDATE_DIALOG = "show_update_dialog"
         const val EXTRA_OPEN_TAB = "open_tab"
-        const val EXTRA_PASTE_DOWNLOAD = "paste_download"
     }
 }

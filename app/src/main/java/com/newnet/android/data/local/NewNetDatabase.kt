@@ -13,14 +13,16 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PendingScrobbleEntity::class,
         DownloadEntity::class,
         CommandTemplateEntity::class,
+        TorrentEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class NewNetDatabase : RoomDatabase() {
     abstract fun scrobbleDao(): ScrobbleDao
     abstract fun downloadDao(): DownloadDao
     abstract fun commandTemplateDao(): CommandTemplateDao
+    abstract fun torrentDao(): TorrentDao
 
     companion object {
         @Volatile
@@ -84,6 +86,34 @@ abstract class NewNetDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS torrents (
+                        infoHash TEXT NOT NULL PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        sourceUri TEXT NOT NULL,
+                        saveDir TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        progress REAL NOT NULL DEFAULT 0,
+                        totalBytes INTEGER NOT NULL DEFAULT 0,
+                        downloadedBytes INTEGER NOT NULL DEFAULT 0,
+                        downloadRateBps INTEGER NOT NULL DEFAULT 0,
+                        uploadRateBps INTEGER NOT NULL DEFAULT 0,
+                        numPeers INTEGER NOT NULL DEFAULT 0,
+                        numSeeds INTEGER NOT NULL DEFAULT 0,
+                        sequential INTEGER NOT NULL DEFAULT 0,
+                        autoStopSeeding INTEGER NOT NULL DEFAULT 1,
+                        outputUri TEXT,
+                        errorMessage TEXT,
+                        createdAtEpochMs INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
         fun getInstance(context: Context): NewNetDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -91,7 +121,7 @@ abstract class NewNetDatabase : RoomDatabase() {
                     NewNetDatabase::class.java,
                     "newnet.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .build()
                     .also { instance = it }
             }

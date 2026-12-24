@@ -100,7 +100,6 @@ class DownloadService : Service() {
                 }
 
                 dao.updateProgress(downloadId, "RUNNING", 0f, "Preparing…")
-                com.newnet.android.widget.YtDlpWidgetProvider.refreshAll(applicationContext)
                 ensureYtDlpInitialized()
 
                 // Fetch real title & thumbnail in parallel so the card shows them before download completes.
@@ -210,7 +209,6 @@ class DownloadService : Service() {
                     outputUri = primaryUri?.toString(),
                     filePath = primaryUri?.toString() ?: mainFile.absolutePath,
                 )
-                com.newnet.android.widget.YtDlpWidgetProvider.refreshAll(applicationContext)
 
                 if (format == DownloadFormat.RINGTONE && primaryUri != null) {
                     runCatching {
@@ -233,7 +231,6 @@ class DownloadService : Service() {
             } catch (t: Throwable) {
                 android.util.Log.e("DownloadService", "Download $downloadId failed", t)
                 dao.markFailed(downloadId, "FAILED", t.message?.take(160) ?: t.javaClass.simpleName)
-                com.newnet.android.widget.YtDlpWidgetProvider.refreshAll(applicationContext)
             } finally {
                 // Always clean up temporary download files even on failure or cancellation.
                 runCatching { workDir?.deleteRecursively() }

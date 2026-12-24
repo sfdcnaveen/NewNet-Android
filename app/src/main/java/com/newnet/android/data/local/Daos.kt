@@ -77,3 +77,66 @@ interface CommandTemplateDao {
     @Query("DELETE FROM command_templates WHERE id = :id")
     suspend fun deleteById(id: Long)
 }
+
+@Dao
+interface TorrentDao {
+    @Query("SELECT * FROM torrents ORDER BY createdAtEpochMs DESC LIMIT 100")
+    fun observeAll(): Flow<List<TorrentEntity>>
+
+    @Query("SELECT * FROM torrents WHERE infoHash = :infoHash LIMIT 1")
+    suspend fun getByHash(infoHash: String): TorrentEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entry: TorrentEntity)
+
+    @Query(
+        """
+        UPDATE torrents
+        SET name = :name,
+            status = :status,
+            progress = :progress,
+            totalBytes = :totalBytes,
+            downloadedBytes = :downloadedBytes,
+            downloadRateBps = :downloadRateBps,
+            uploadRateBps = :uploadRateBps,
+            numPeers = :numPeers,
+            numSeeds = :numSeeds,
+            errorMessage = :errorMessage
+        WHERE infoHash = :infoHash
+        """,
+    )
+    suspend fun updateStats(
+        infoHash: String,
+        name: String,
+        status: String,
+        progress: Float,
+        totalBytes: Long,
+        downloadedBytes: Long,
+        downloadRateBps: Long,
+        uploadRateBps: Long,
+        numPeers: Int,
+        numSeeds: Int,
+        errorMessage: String?,
+    )
+
+    @Query("UPDATE torrents SET status = :status, downloadRateBps = 0, uploadRateBps = 0 WHERE infoHash = :infoHash")
+    suspend fun updateStatus(infoHash: String, status: String)
+
+    @Query("UPDATE torrents SET sequential = :sequential WHERE infoHash = :infoHash")
+    suspend fun updateSequential(infoHash: String, sequential: Boolean)
+
+    @Query("UPDATE torrents SET autoStopSeeding = :autoStop WHERE infoHash = :infoHash")
+    suspend fun updateAutoStop(infoHash: String, autoStop: Boolean)
+
+    @Query("UPDATE torrents SET status = :status, progress = 1.0, downloadRateBps = 0, uploadRateBps = :uploadRateBps, outputUri = :outputUri, errorMessage = NULL WHERE infoHash = :infoHash")
+    suspend fun markCompleted(infoHash: String, status: String, uploadRateBps: Long, outputUri: String?)
+
+    @Query("UPDATE torrents SET status = 'ERROR', downloadRateBps = 0, uploadRateBps = 0, errorMessage = :errorMessage WHERE infoHash = :infoHash")
+    suspend fun markError(infoHash: String, errorMessage: String?)
+
+    @Query("DELETE FROM torrents WHERE infoHash = :infoHash")
+    suspend fun deleteByHash(infoHash: String)
+
+    @Query("DELETE FROM torrents WHERE status IN ('COMPLETED', 'ERROR')")
+    suspend fun clearFinished()
+}

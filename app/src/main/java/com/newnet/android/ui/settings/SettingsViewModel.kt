@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.newnet.android.NewNetApplication
 import com.newnet.android.core.navigation.TabVisibility
+import com.newnet.android.core.network.FriendlyNetworkError
 import com.newnet.android.data.local.AppSettings
 import com.newnet.android.data.local.ProviderCredentialsStatus
 import com.newnet.android.data.network.ApiResult
@@ -33,6 +34,7 @@ data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
     val credentials: ProviderCredentialsStatus = ProviderCredentialsStatus(),
     val transient: SettingsTransientState = SettingsTransientState(),
+    val isOnline: Boolean = true,
 )
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
@@ -43,11 +45,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         app.settingsStore.settings,
         app.tokenStore.statusFlow,
         transient,
-    ) { settings, creds, trans ->
+        app.connectivityMonitor.isOnline,
+    ) { settings, creds, trans, online ->
         SettingsUiState(
             settings = settings,
             credentials = creds,
-            transient = trans,
+            transient = if (online && trans.ytdlpError == "No internet") trans.copy(ytdlpError = null) else trans,
+            isOnline = online,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -245,6 +249,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun updateYtDlp() {
+        if (!app.connectivityMonitor.checkCurrentlyOnline()) {
+            transient.value = transient.value.copy(ytdlpBusy = false, ytdlpError = null)
+            return
+        }
         viewModelScope.launch {
             transient.value = transient.value.copy(ytdlpBusy = true, ytdlpError = null)
             app.downloadRepository.updateYtDlp("stable")
@@ -255,7 +263,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 .onFailure { err ->
                     transient.value = transient.value.copy(
                         ytdlpBusy = false,
-                        ytdlpError = err.message ?: "Update failed",
+                        ytdlpError = FriendlyNetworkError.from(err),
                     )
                 }
         }

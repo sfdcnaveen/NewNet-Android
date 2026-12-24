@@ -3,6 +3,7 @@ package com.newnet.android.data.repository
 import android.content.Context
 import com.newnet.android.NewNetApplication
 import com.newnet.android.core.download.UrlValidator
+import com.newnet.android.core.network.FriendlyNetworkError
 import com.newnet.android.core.update.AppUpdateChecker
 import com.newnet.android.data.network.HttpClientProvider
 import com.yausername.ffmpeg.FFmpeg
@@ -25,6 +26,7 @@ import java.util.zip.ZipInputStream
 object YtDlpInitializer {
     private const val LATEST_API_URL = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest"
     private const val MIN_VALID_BINARY_BYTES = 100_000L
+    private const val MAX_YTDLP_BYTES = 20L * 1024L * 1024L
     private val lock = Any()
 
     @Volatile
@@ -126,6 +128,9 @@ object YtDlpInitializer {
                                 digest.update(buf, 0, read)
                                 out.write(buf, 0, read)
                                 readTotal += read
+                                if (readTotal > MAX_YTDLP_BYTES) {
+                                    throw SecurityException("yt-dlp file exceeds safe size limit")
+                                }
                                 onProgress((0.1f + 0.85f * (readTotal.toFloat() / total)).coerceIn(0.1f, 0.95f))
                             }
                         }
@@ -157,6 +162,9 @@ object YtDlpInitializer {
             } finally {
                 if (tmpFile.exists()) tmpFile.delete()
             }
+        }.recoverCatching { err ->
+            if (err is SecurityException) throw err
+            throw IOException(FriendlyNetworkError.from(err), err)
         }
     }
 

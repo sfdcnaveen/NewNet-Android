@@ -15,12 +15,12 @@
     <string name="stop_test">Stop</string>
 
     <string name="channel_downloads">Downloads</string>
+    <string name="channel_torrents">Torrents</string>
     <string name="channel_network_speed">Live Network Speed</string>
     <string name="channel_keep_awake">Keep Awake</string>
     <string name="channel_updates">App Updates</string>
 
     <string name="widget_keep_awake_compact_desc">Toggle Keep Awake with live timer</string>
     <string name="widget_keep_awake_timers_desc">Keep Awake with quick timers and countdown</string>
-    <string name="widget_network_speed_desc">Last speed test results and live speed toggle</string>
-    <string name="widget_ytdlp_desc">Quick paste and download bar for yt-dlp</string>
+    <string name="widget_network_speed_desc">Run speed tests right from your home screen</string>
 </resources>

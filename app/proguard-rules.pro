@@ -26,6 +26,10 @@
 -dontwarn org.apache.commons.compress.**
 -dontwarn java.beans.**
 
+# Keep libtorrent4j JNI bindings and alert callbacks
+-keep class org.libtorrent4j.** { *; }
+-dontwarn org.libtorrent4j.**
+
 # Keep OkHttp / Coil / Android runtime callbacks
 -dontwarn okhttp3.**
 -dontwarn okio.**

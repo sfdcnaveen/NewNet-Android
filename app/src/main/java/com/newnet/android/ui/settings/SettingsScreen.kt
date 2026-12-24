@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -222,6 +223,7 @@ fun SettingsScreen(
                                 com.newnet.android.data.repository.YtDlpInitializer.isInstalled(context)
                             }
                             val sub = when {
+                                !state.isOnline -> "No internet"
                                 state.settings.ytdlpVersion.isNotBlank() && ytdlpInstalled -> state.settings.ytdlpVersion
                                 !ytdlpInstalled -> "Not installed"
                                 else -> null
@@ -242,13 +244,14 @@ fun SettingsScreen(
                             }
                             FilledTonalButton(
                                 onClick = viewModel::updateYtDlp,
+                                enabled = state.isOnline,
                                 shapes = ButtonDefaults.shapes(),
                             ) {
                                 Text(if (ytdlpInstalled) "Update" else "Install")
                             }
                         }
                     }
-                    if (!state.transient.ytdlpError.isNullOrBlank()) {
+                    if (state.isOnline && !state.transient.ytdlpError.isNullOrBlank()) {
                         Text(
                             text = state.transient.ytdlpError.orEmpty(),
                             style = MaterialTheme.typography.labelMedium,
@@ -406,6 +409,7 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.titleSmall,
                             )
                             val subtitle = when {
+                                !updateState.isOnline && !updateState.downloading -> "No internet"
                                 updateState.downloading -> "Downloading ${(updateState.progress * 100).toInt()}%"
                                 !updateState.status.isNullOrBlank() -> updateState.status.orEmpty()
                                 else -> null
@@ -426,6 +430,7 @@ fun SettingsScreen(
                             updateState.availableUpdate != null -> {
                                 Button(
                                     onClick = updateViewModel::showDialog,
+                                    enabled = updateState.isOnline,
                                     shapes = ButtonDefaults.shapes(),
                                 ) {
                                     Text("Update")
@@ -434,6 +439,7 @@ fun SettingsScreen(
                             else -> {
                                 FilledTonalButton(
                                     onClick = updateViewModel::checkManually,
+                                    enabled = updateState.isOnline,
                                     shapes = ButtonDefaults.shapes(),
                                 ) {
                                     Text("Check")
@@ -449,7 +455,7 @@ fun SettingsScreen(
                         )
                     }
 
-                    if (!updateState.error.isNullOrBlank()) {
+                    if (updateState.isOnline && !updateState.error.isNullOrBlank()) {
                         Text(
                             text = updateState.error.orEmpty(),
                             style = MaterialTheme.typography.labelMedium,
@@ -560,6 +566,7 @@ private fun DraggableTabsCard(
         mapOf(
             TabVisibility.ROUTE_NETWORK to ("Network" to Icons.Rounded.Speed),
             TabVisibility.ROUTE_DOWNLOADS to ("Downloads" to Icons.Rounded.Download),
+            TabVisibility.ROUTE_TORRENTS to ("Torrents" to Icons.Rounded.Hub),
             TabVisibility.ROUTE_MUSIC to ("Music" to Icons.Rounded.MusicNote),
             TabVisibility.ROUTE_WALLPAPERS to ("Wallpapers" to Icons.Rounded.Wallpaper),
         )
