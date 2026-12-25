@@ -54,6 +54,10 @@ class NetworkSpeedWidgetProvider : AppWidgetProvider() {
                 }
             }
             ACTION_RUN_SPEED_TEST -> {
+                if (!app.connectivityMonitor.checkCurrentlyOnline()) {
+                    refreshAll(app, overrideTitle = "No internet")
+                    return
+                }
                 val svcIntent = Intent(app, NetworkSpeedService::class.java).apply {
                     action = NetworkSpeedService.ACTION_RUN_SPEED_TEST
                 }

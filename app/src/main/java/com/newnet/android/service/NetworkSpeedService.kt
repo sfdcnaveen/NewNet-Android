@@ -19,6 +19,7 @@ import com.newnet.android.NewNetApplication
 import com.newnet.android.R
 import com.newnet.android.core.network.FriendlyNetworkError
 import com.newnet.android.core.network.SpeedFormatter
+import com.newnet.android.core.network.SpeedTestHistoryEntry
 import com.newnet.android.data.network.SpeedTestClient
 import com.newnet.android.data.network.SpeedTestPhase
 import com.newnet.android.data.network.SpeedTestResult
@@ -218,6 +219,17 @@ class NetworkSpeedService : Service() {
                                 pingMs = normalized.pingMs.toInt(),
                                 downloadMbps = normalized.downloadMbps,
                                 uploadMbps = normalized.uploadMbps,
+                            )
+                            app.settingsStore.recordSpeedTestHistory(
+                                SpeedTestHistoryEntry(
+                                    timestampEpochMs = System.currentTimeMillis(),
+                                    pingMs = normalized.pingMs,
+                                    jitterMs = normalized.jitterMs,
+                                    loadedDownloadPingMs = normalized.loadedDownloadPingMs,
+                                    loadedUploadPingMs = normalized.loadedUploadPingMs,
+                                    downloadMbps = normalized.downloadMbps,
+                                    uploadMbps = normalized.uploadMbps,
+                                ),
                             )
                             NetworkSpeedWidgetProvider.refreshAll(applicationContext)
                         }

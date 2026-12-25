@@ -1,0 +1,6 @@
+- New Tools tab with Material 3 Expressive cards: Ping (ICMP + TCP 443 fallback), Traceroute, TLS Certificate Inspector, HTTPS Probe, Saved Endpoints, WHOIS (RDAP over HTTPS), and offline IPv4/CIDR Subnet Calculator.
+- Upgraded Connection card on the Network tab with hero transport badge, Wi-Fi standard/band/metered/VPN pills, captive-portal check, tap-to-copy CIDR/mask/gateway/IPv6/DNS rows, Public IP History, and Connectivity Events.
+- Integrated Speed Test History directly inside the Speed Test card plus one-tap Share results.
+- Added DNS tab with DoH Resolver Benchmark, DNS Lookup with DNSSEC badge, and DNS Hijack Check.
+- Added Connection home screen widget.
+- Removed restricted/invasive permissions and bundled native binaries; release APK is ~2.3 MB, HTTPS-only, zero telemetry.

@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest a focused, privacy-first improvement for NewNet-Android.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Keep privacy, battery efficiency, and minimal permissions in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional context (optional)

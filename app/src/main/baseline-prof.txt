@@ -1,0 +1,29 @@
+# Baseline Profile for NewNet-Android (cold startup & core Compose paths).
+# Applied automatically on Android 9+ via androidx.profileinstaller.
+# See: https://developer.android.com/topic/performance/baselineprofiles
+
+# App startup & theme
+Lcom/newnet/android/NewNetApplication;
+Lcom/newnet/android/NewNetApplication$Companion;
+Lcom/newnet/android/MainActivity;
+Lcom/newnet/android/ui/theme/ThemeKt;
+Lcom/newnet/android/ui/theme/TypeKt;
+Lcom/newnet/android/ui/theme/MotionKt;
+
+# Core persistence & connectivity
+Lcom/newnet/android/data/local/SettingsStore;
+Lcom/newnet/android/data/local/AppSettings;
+Lcom/newnet/android/data/network/NetworkConnectivityMonitor;
+Lcom/newnet/android/core/navigation/TabVisibility;
+Lcom/newnet/android/core/navigation/ToolbarScrollVisibility;
+
+# Navigation shell & screens
+Lcom/newnet/android/ui/navigation/NewNetAppKt;
+Lcom/newnet/android/ui/components/CommonComponentsKt;
+Lcom/newnet/android/ui/network/NetworkScreenKt;
+Lcom/newnet/android/ui/network/NetworkViewModel;
+Lcom/newnet/android/ui/dns/DnsScreenKt;
+Lcom/newnet/android/ui/dns/DnsViewModel;
+Lcom/newnet/android/ui/settings/SettingsScreenKt;
+Lcom/newnet/android/ui/settings/SettingsViewModel;
+Lcom/newnet/android/ui/update/AppUpdateViewModel;

@@ -1,5 +1,6 @@
 package com.newnet.android.ui.network
 
+import android.content.Intent
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Coffee
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
@@ -27,25 +30,37 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.newnet.android.R
+import com.newnet.android.core.network.ConnectionInfoFormatter
 import com.newnet.android.core.network.KeepAwakeTimer
 import com.newnet.android.core.network.SpeedFormatter
 import com.newnet.android.data.network.SpeedTestPhase
+import com.newnet.android.ui.components.SectionHeader
+import com.newnet.android.ui.theme.LocalReducedMotion
 
 @Composable
 fun NetworkScreen(
@@ -54,10 +69,16 @@ fun NetworkScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scheme = MaterialTheme.colorScheme
+    val reducedMotion = LocalReducedMotion.current
+    var showSpeedHistory by rememberSaveable { mutableStateOf(false) }
+
     val test = state.speedTest
     val isRunning = test.phase == SpeedTestPhase.PING ||
         test.phase == SpeedTestPhase.DOWNLOAD ||
         test.phase == SpeedTestPhase.UPLOAD
+    val hasResult = test.downloadMbps > 0.0 || test.uploadMbps > 0.0
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -69,7 +90,7 @@ fun NetworkScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(28.dp),
                 colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    containerColor = scheme.surfaceContainerLow,
                 ),
             ) {
                 Column(
@@ -79,16 +100,18 @@ fun NetworkScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        text = when (test.phase) {
-                            SpeedTestPhase.IDLE -> "Speed Test"
-                            SpeedTestPhase.PING -> "Ping"
-                            SpeedTestPhase.DOWNLOAD -> "Download"
-                            SpeedTestPhase.UPLOAD -> "Upload"
-                            SpeedTestPhase.DONE -> "Complete"
-                            SpeedTestPhase.ERROR -> "Error"
+                        text = when {
+                            !state.isOnline && !isRunning -> stringResource(R.string.status_no_internet)
+                            test.phase == SpeedTestPhase.IDLE -> stringResource(R.string.speed_test)
+                            test.phase == SpeedTestPhase.PING -> stringResource(R.string.speed_test_ping)
+                            test.phase == SpeedTestPhase.DOWNLOAD -> stringResource(R.string.speed_test_download)
+                            test.phase == SpeedTestPhase.UPLOAD -> stringResource(R.string.speed_test_upload)
+                            test.phase == SpeedTestPhase.DONE -> stringResource(R.string.speed_test_complete)
+                            test.phase == SpeedTestPhase.ERROR -> stringResource(R.string.speed_test_error)
+                            else -> stringResource(R.string.speed_test)
                         },
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                     )
 
                     Spacer(modifier = Modifier.height(18.dp))
@@ -109,19 +132,16 @@ fun NetworkScreen(
                                 test.downloadMbps > 0 -> SpeedFormatter.formatMbps(test.downloadMbps)
                                 else -> "0.0"
                             }
-                            val unit = when {
-                                isRunning && test.phase == SpeedTestPhase.PING -> "ms"
-                                else -> "Mbps"
-                            }
+                            val unit = if (isRunning && test.phase == SpeedTestPhase.PING) "ms" else "Mbps"
                             Text(
                                 text = headline,
                                 style = MaterialTheme.typography.displaySmall,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = scheme.onSurface,
                             )
                             Text(
                                 text = unit,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = scheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -134,54 +154,165 @@ fun NetworkScreen(
                     ) {
                         MetricColumn(
                             icon = Icons.Rounded.Timer,
-                            label = if (test.jitterMs > 0) "Ping · ±${test.jitterMs}ms" else "Ping",
+                            label = if (test.jitterMs > 0) {
+                                stringResource(R.string.speed_test_ping_jitter, test.jitterMs)
+                            } else {
+                                stringResource(R.string.speed_test_ping)
+                            },
                             value = SpeedFormatter.formatLatencyMs(test.pingMs),
                             modifier = Modifier.weight(1f),
                         )
                         MetricColumn(
                             icon = Icons.Rounded.ArrowDownward,
-                            label = "Down · Mbps",
-                            value = if (test.downloadMbps > 0) "${SpeedFormatter.formatMbps(test.downloadMbps)}" else "--",
+                            label = if (test.loadedDownloadPingMs > 0) {
+                                stringResource(R.string.speed_test_down_loaded_ping, test.loadedDownloadPingMs)
+                            } else {
+                                stringResource(R.string.speed_test_down_label)
+                            },
+                            value = if (test.downloadMbps > 0) SpeedFormatter.formatMbps(test.downloadMbps) else "--",
                             modifier = Modifier.weight(1f),
                         )
                         MetricColumn(
                             icon = Icons.Rounded.ArrowUpward,
-                            label = "Up · Mbps",
-                            value = if (test.uploadMbps > 0) "${SpeedFormatter.formatMbps(test.uploadMbps)}" else "--",
+                            label = if (test.loadedUploadPingMs > 0) {
+                                stringResource(R.string.speed_test_up_loaded_ping, test.loadedUploadPingMs)
+                            } else {
+                                stringResource(R.string.speed_test_up_label)
+                            },
+                            value = if (test.uploadMbps > 0) SpeedFormatter.formatMbps(test.uploadMbps) else "--",
                             modifier = Modifier.weight(1f),
                         )
                     }
 
-                    if (test.phase == SpeedTestPhase.ERROR && !test.errorMessage.isNullOrBlank()) {
+                    if (state.isOnline && test.phase == SpeedTestPhase.ERROR && !test.errorMessage.isNullOrBlank()) {
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = test.errorMessage,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
+                            color = scheme.error,
                         )
                     }
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    if (isRunning) {
-                        FilledTonalButton(
-                            onClick = viewModel::toggleSpeedTest,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp),
-                            shapes = ButtonDefaults.shapes(),
-                        ) {
-                            Text("Stop")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (isRunning) {
+                            FilledTonalButton(
+                                onClick = viewModel::toggleSpeedTest,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp),
+                                shapes = ButtonDefaults.shapes(),
+                            ) {
+                                Text(stringResource(R.string.stop_test))
+                            }
+                        } else {
+                            Button(
+                                onClick = viewModel::toggleSpeedTest,
+                                enabled = state.isOnline,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp),
+                                shapes = ButtonDefaults.shapes(),
+                            ) {
+                                Text(
+                                    if (state.isOnline) {
+                                        stringResource(R.string.run_test)
+                                    } else {
+                                        stringResource(R.string.status_no_internet)
+                                    },
+                                )
+                            }
                         }
-                    } else {
-                        Button(
-                            onClick = viewModel::toggleSpeedTest,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp),
-                            shapes = ButtonDefaults.shapes(),
+
+                        if (!isRunning && hasResult) {
+                            FilledTonalIconButton(
+                                onClick = {
+                                    val text = ConnectionInfoFormatter.formatSpeedTestShareText(
+                                        downloadMbps = test.downloadMbps,
+                                        uploadMbps = test.uploadMbps,
+                                        pingMs = test.pingMs,
+                                        jitterMs = test.jitterMs,
+                                        loadedDownloadPingMs = test.loadedDownloadPingMs,
+                                        loadedUploadPingMs = test.loadedUploadPingMs,
+                                        transport = state.connectionInfo.transport,
+                                        edgePop = state.connectionInfo.edgePop,
+                                    )
+                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, text)
+                                    }
+                                    runCatching {
+                                        context.startActivity(Intent.createChooser(send, context.getString(R.string.action_share)))
+                                    }
+                                },
+                                shapes = IconButtonDefaults.shapes(),
+                                modifier = Modifier.size(52.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Share,
+                                    contentDescription = stringResource(R.string.action_share),
+                                )
+                            }
+                        }
+                    }
+
+                    // Integrated Speed Test History directly under the Start button
+                    if (state.speedTestHistory.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        InlineHistorySection(
+                            icon = Icons.Rounded.History,
+                            title = stringResource(R.string.network_section_history),
+                            count = state.speedTestHistory.size,
+                            expanded = showSpeedHistory,
+                            reducedMotion = reducedMotion,
+                            onToggle = { showSpeedHistory = !showSpeedHistory },
+                            onClear = viewModel::clearSpeedTestHistory,
                         ) {
-                            Text("Start")
+                            val entries = state.speedTestHistory.take(10)
+                            entries.forEachIndexed { idx, entry ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "↓ ${SpeedFormatter.formatMbps(entry.downloadMbps)}  ·  ↑ ${SpeedFormatter.formatMbps(entry.uploadMbps)} Mbps",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = scheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = buildString {
+                                                append("${entry.pingMs} ms")
+                                                if (entry.loadedDownloadPingMs > 0L) append(" · ↓${entry.loadedDownloadPingMs}ms")
+                                                if (entry.loadedUploadPingMs > 0L) append(" · ↑${entry.loadedUploadPingMs}ms")
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = scheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Text(
+                                        text = SpeedFormatter.formatRelativeTime(entry.timestampEpochMs, System.currentTimeMillis()),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = scheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (idx < entries.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = 14.dp),
+                                        color = scheme.outlineVariant.copy(alpha = 0.35f),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -192,16 +323,16 @@ fun NetworkScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = scheme.surfaceContainerLow,
             ) {
                 Column {
                     UtilityToggleRow(
                         icon = Icons.Rounded.Speed,
-                        title = "Live Speed",
+                        title = stringResource(R.string.live_speed),
                         status = if (state.liveTraffic.isRunning) {
                             "↓ ${SpeedFormatter.formatBytesPerSec(state.liveTraffic.downloadBytesPerSec)} · ↑ ${SpeedFormatter.formatBytesPerSec(state.liveTraffic.uploadBytesPerSec)}"
                         } else {
-                            "Off"
+                            stringResource(R.string.status_off)
                         },
                         checked = state.liveSpeedEnabled,
                         onCheckedChange = { enabled ->
@@ -211,21 +342,20 @@ fun NetworkScreen(
                     )
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        color = scheme.outlineVariant.copy(alpha = 0.45f),
                     )
                     val awakeStatus = if (state.keepAwakeEnabled) {
                         KeepAwakeTimer.formatRemaining(state.keepAwakeRuntime.remainingSeconds)
                     } else {
-                        "Off"
+                        stringResource(R.string.status_off)
                     }
                     UtilityToggleRow(
                         icon = Icons.Rounded.Coffee,
-                        title = "Keep Awake",
+                        title = stringResource(R.string.keep_awake),
                         status = awakeStatus,
                         checked = state.keepAwakeEnabled,
                         onCheckedChange = viewModel::setKeepAwakeEnabled,
                     )
-                    // macOS NewNet-style timer pills (become additive +15m/+30m/+1h/+2h while timed)
                     val isTimedActive = state.keepAwakeEnabled && state.keepAwakeRuntime.remainingSeconds != null
                     Row(
                         modifier = Modifier
@@ -247,6 +377,26 @@ fun NetworkScreen(
                     }
                 }
             }
+        }
+
+        item(key = "connection_header") {
+            SectionHeader(title = stringResource(R.string.network_section_connection))
+        }
+
+        item(key = "connection_card") {
+            ConnectionExpressiveCard(
+                info = state.connectionInfo,
+                portalStatus = state.portalStatus,
+                portalBusy = state.portalBusy,
+                publicIpBusy = state.publicIpBusy,
+                error = state.publicIpError,
+                ipHistory = state.publicIpHistory,
+                connectivityEvents = state.connectivityEvents,
+                onRefresh = viewModel::refreshConnectionInfo,
+                onCheckPortal = viewModel::checkCaptivePortal,
+                onClearIpHistory = viewModel::clearPublicIpHistory,
+                onClearEvents = viewModel::clearConnectivityEvents,
+            )
         }
     }
 }

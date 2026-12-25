@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.newnet.android.BuildConfig
 import com.newnet.android.NewNetApplication
 import com.newnet.android.core.network.FriendlyNetworkError
 import com.newnet.android.core.update.AvailableAppUpdate
@@ -140,6 +141,7 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun downloadAndInstall() {
+        if (!BuildConfig.SELF_UPDATE_ENABLED) return
         val update = _state.value.availableUpdate ?: return
         if (_state.value.downloading) return
         viewModelScope.launch {

@@ -1,0 +1,12 @@
+NewNet for Android is a lightweight, open-source, privacy-first network utility app built with Kotlin, Jetpack Compose, and Material 3 Expressive. It contains zero ads, zero analytics, zero tracking, and requests no Storage, Notification Access, Accessibility, or Modify System Settings permissions.
+
+Features:
+• Speed Test — Measure idle ping, jitter, loaded download/upload latency (bufferbloat), and sustained 4-stream HTTPS throughput using Cloudflare endpoints (with Hetzner download fallback). Handles offline mode cleanly with no raw hostname errors.
+• Live Speed Monitor — Optional battery-friendly notification showing live download and upload speeds (pauses sampling when the screen is off).
+• Keep Awake — Keep your screen awake indefinitely or with quick countdown timers, a Quick Settings tile, and home screen widgets.
+• Home Screen Widgets — Keep Awake, Keep Awake Timers, and Internet Speed widgets.
+• Material 3 Expressive — Light, Dark, and System themes, Dynamic Color, reduced-motion support, TalkBack accessibility, and Baseline Profile startup optimization.
+
+Distribution Flavors:
+• github — Includes optional built-in GitHub Releases APK updater.
+• standard — Omits the REQUEST_INSTALL_PACKAGES permission for store/Obtainium-managed updates.

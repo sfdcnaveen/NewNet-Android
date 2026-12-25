@@ -1,0 +1,51 @@
+name: Bug report
+description: Report a crash, broken download, speed test issue, or UI bug.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly and concisely.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open...
+        2. Tap...
+        3. See error...
+    validations:
+      required: true
+  - type: dropdown
+    id: flavor
+    attributes:
+      label: App flavor
+      options:
+        - github (with built-in updater)
+        - standard (no REQUEST_INSTALL_PACKAGES)
+        - Local debug build
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      placeholder: e.g. V0.3.0
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device & Android version
+      placeholder: e.g. Pixel 8, Android 15
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or error details (optional)
+      description: Paste any error text shown in the app (please redact private URLs or IPs).

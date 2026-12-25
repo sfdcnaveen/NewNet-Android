@@ -9,9 +9,13 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.newnet.android.core.navigation.TabVisibility
+import com.newnet.android.core.network.PublicIpHistory
+import com.newnet.android.core.network.PublicIpHistoryEntry
+import com.newnet.android.core.network.SavedEndpoint
+import com.newnet.android.core.network.SpeedTestHistory
+import com.newnet.android.core.network.SpeedTestHistoryEntry
+import com.newnet.android.core.network.TlsAndHttpModels
 import com.newnet.android.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -21,7 +25,6 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
-    val scrobblingEnabled: Boolean = true,
     val liveSpeedEnabled: Boolean = false,
     val lastSpeedPingMs: Int = 0,
     val lastSpeedDownMbps: Double = 0.0,
@@ -30,11 +33,14 @@ data class AppSettings(
     val keepAwakeEndEpochMs: Long = 0L,
     val keepAwakeDurationMinutes: Int = 0,
     val keepAwakeDisableOnLock: Boolean = true,
-    val ytdlpVersion: String = "",
     val lastNotifiedUpdateTag: String = "",
     val skippedUpdateTag: String = "",
-    val enabledTabs: Set<String> = TabVisibility.DEFAULT_ENABLED,
-    val tabOrder: List<String> = TabVisibility.ORDERED_ROUTES,
+    val speedTestHistory: List<SpeedTestHistoryEntry> = emptyList(),
+    val publicIpHistory: List<PublicIpHistoryEntry> = emptyList(),
+    val lastPublicIp: String = "",
+    val lastEdgePop: String = "",
+    val lastCountryCode: String = "",
+    val savedEndpoints: List<SavedEndpoint> = emptyList(),
 )
 
 class SettingsStore(private val context: Context) {
@@ -42,7 +48,6 @@ class SettingsStore(private val context: Context) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
-        val SCROBBLING_ENABLED = booleanPreferencesKey("scrobbling_enabled")
         val LIVE_SPEED_ENABLED = booleanPreferencesKey("live_speed_enabled")
         val LAST_SPEED_PING_MS = intPreferencesKey("last_speed_ping_ms")
         val LAST_SPEED_DOWN_MBPS = doublePreferencesKey("last_speed_down_mbps")
@@ -51,11 +56,14 @@ class SettingsStore(private val context: Context) {
         val KEEP_AWAKE_END_EPOCH_MS = longPreferencesKey("keep_awake_end_epoch_ms")
         val KEEP_AWAKE_DURATION_MINUTES = intPreferencesKey("keep_awake_duration_minutes")
         val KEEP_AWAKE_DISABLE_ON_LOCK = booleanPreferencesKey("keep_awake_disable_on_lock")
-        val YTDLP_VERSION = stringPreferencesKey("ytdlp_version")
         val LAST_NOTIFIED_UPDATE_TAG = stringPreferencesKey("last_notified_update_tag")
         val SKIPPED_UPDATE_TAG = stringPreferencesKey("skipped_update_tag")
-        val ENABLED_TABS = stringSetPreferencesKey("enabled_tabs")
-        val TAB_ORDER = stringPreferencesKey("tab_order")
+        val SPEED_TEST_HISTORY_JSON = stringPreferencesKey("speed_test_history_json")
+        val PUBLIC_IP_HISTORY_JSON = stringPreferencesKey("public_ip_history_json")
+        val LAST_PUBLIC_IP = stringPreferencesKey("last_public_ip")
+        val LAST_EDGE_POP = stringPreferencesKey("last_edge_pop")
+        val LAST_COUNTRY_CODE = stringPreferencesKey("last_country_code")
+        val SAVED_ENDPOINTS_JSON = stringPreferencesKey("saved_endpoints_json")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
@@ -64,7 +72,6 @@ class SettingsStore(private val context: Context) {
         AppSettings(
             themeMode = themeMode,
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: true,
-            scrobblingEnabled = prefs[Keys.SCROBBLING_ENABLED] ?: true,
             liveSpeedEnabled = prefs[Keys.LIVE_SPEED_ENABLED] ?: false,
             lastSpeedPingMs = prefs[Keys.LAST_SPEED_PING_MS] ?: 0,
             lastSpeedDownMbps = prefs[Keys.LAST_SPEED_DOWN_MBPS] ?: 0.0,
@@ -73,13 +80,14 @@ class SettingsStore(private val context: Context) {
             keepAwakeEndEpochMs = prefs[Keys.KEEP_AWAKE_END_EPOCH_MS] ?: 0L,
             keepAwakeDurationMinutes = prefs[Keys.KEEP_AWAKE_DURATION_MINUTES] ?: 0,
             keepAwakeDisableOnLock = prefs[Keys.KEEP_AWAKE_DISABLE_ON_LOCK] ?: true,
-            ytdlpVersion = prefs[Keys.YTDLP_VERSION] ?: "",
             lastNotifiedUpdateTag = prefs[Keys.LAST_NOTIFIED_UPDATE_TAG] ?: "",
             skippedUpdateTag = prefs[Keys.SKIPPED_UPDATE_TAG] ?: "",
-            enabledTabs = TabVisibility.sanitize(prefs[Keys.ENABLED_TABS] ?: TabVisibility.DEFAULT_ENABLED),
-            tabOrder = TabVisibility.sanitizeOrder(
-                prefs[Keys.TAB_ORDER]?.split(',')?.map { it.trim() }.orEmpty(),
-            ),
+            speedTestHistory = SpeedTestHistory.decode(prefs[Keys.SPEED_TEST_HISTORY_JSON].orEmpty()),
+            publicIpHistory = PublicIpHistory.decode(prefs[Keys.PUBLIC_IP_HISTORY_JSON].orEmpty()),
+            lastPublicIp = prefs[Keys.LAST_PUBLIC_IP].orEmpty(),
+            lastEdgePop = prefs[Keys.LAST_EDGE_POP].orEmpty(),
+            lastCountryCode = prefs[Keys.LAST_COUNTRY_CODE].orEmpty(),
+            savedEndpoints = TlsAndHttpModels.decodeSavedEndpoints(prefs[Keys.SAVED_ENDPOINTS_JSON].orEmpty()),
         )
     }
 
@@ -89,10 +97,6 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setDynamicColor(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.DYNAMIC_COLOR] = enabled }
-    }
-
-    suspend fun setScrobblingEnabled(enabled: Boolean) {
-        context.settingsDataStore.edit { it[Keys.SCROBBLING_ENABLED] = enabled }
     }
 
     suspend fun setLiveSpeedEnabled(enabled: Boolean) {
@@ -125,10 +129,6 @@ class SettingsStore(private val context: Context) {
         context.settingsDataStore.edit { it[Keys.KEEP_AWAKE_DISABLE_ON_LOCK] = enabled }
     }
 
-    suspend fun setYtdlpVersion(version: String) {
-        context.settingsDataStore.edit { it[Keys.YTDLP_VERSION] = version }
-    }
-
     suspend fun setLastNotifiedUpdateTag(tag: String) {
         context.settingsDataStore.edit { it[Keys.LAST_NOTIFIED_UPDATE_TAG] = tag }
     }
@@ -137,13 +137,36 @@ class SettingsStore(private val context: Context) {
         context.settingsDataStore.edit { it[Keys.SKIPPED_UPDATE_TAG] = tag }
     }
 
-    suspend fun setEnabledTabs(tabs: Set<String>) {
-        context.settingsDataStore.edit { it[Keys.ENABLED_TABS] = TabVisibility.sanitize(tabs) }
+    suspend fun recordSpeedTestHistory(entry: SpeedTestHistoryEntry) {
+        context.settingsDataStore.edit { prefs ->
+            val current = SpeedTestHistory.decode(prefs[Keys.SPEED_TEST_HISTORY_JSON].orEmpty())
+            val next = SpeedTestHistory.append(current, entry)
+            prefs[Keys.SPEED_TEST_HISTORY_JSON] = SpeedTestHistory.encode(next)
+        }
     }
 
-    suspend fun setTabOrder(order: List<String>) {
-        context.settingsDataStore.edit {
-            it[Keys.TAB_ORDER] = TabVisibility.sanitizeOrder(order).joinToString(",")
+    suspend fun clearSpeedTestHistory() {
+        context.settingsDataStore.edit { it.remove(Keys.SPEED_TEST_HISTORY_JSON) }
+    }
+
+    suspend fun recordPublicIp(entry: PublicIpHistoryEntry) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.LAST_PUBLIC_IP] = entry.ip
+            prefs[Keys.LAST_EDGE_POP] = entry.edgePop.orEmpty()
+            prefs[Keys.LAST_COUNTRY_CODE] = entry.countryCode.orEmpty()
+            val current = PublicIpHistory.decode(prefs[Keys.PUBLIC_IP_HISTORY_JSON].orEmpty())
+            val next = PublicIpHistory.record(current, entry)
+            prefs[Keys.PUBLIC_IP_HISTORY_JSON] = PublicIpHistory.encode(next)
+        }
+    }
+
+    suspend fun clearPublicIpHistory() {
+        context.settingsDataStore.edit { it.remove(Keys.PUBLIC_IP_HISTORY_JSON) }
+    }
+
+    suspend fun saveEndpoints(endpoints: List<SavedEndpoint>) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.SAVED_ENDPOINTS_JSON] = TlsAndHttpModels.encodeSavedEndpoints(endpoints)
         }
     }
 }

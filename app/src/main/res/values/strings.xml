@@ -1,26 +1,122 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">NewNet</string>
-    <string name="notification_listener_label">NewNet Scrobbler</string>
 
+    <!-- Navigation -->
     <string name="nav_network">Network</string>
-    <string name="nav_downloads">Downloads</string>
-    <string name="nav_music">Music</string>
+    <string name="nav_dns">DNS</string>
+    <string name="nav_tools">Tools</string>
     <string name="nav_settings">Settings</string>
+    <string name="action_back">Back</string>
+    <string name="action_update">Update</string>
+    <string name="action_check">Check</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_clear_history">Clear history</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_paste">Paste</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_share">Share</string>
+    <string name="status_off">Off</string>
+    <string name="status_no_internet">No internet</string>
 
+    <!-- Network & Speed Test -->
     <string name="keep_awake">Keep Awake</string>
     <string name="live_speed">Live Speed</string>
     <string name="speed_test">Speed Test</string>
+    <string name="speed_test_ping">Ping</string>
+    <string name="speed_test_ping_jitter">Ping · ±%1$dms</string>
+    <string name="speed_test_download">Download</string>
+    <string name="speed_test_down_label">Down · Mbps</string>
+    <string name="speed_test_down_loaded_ping">Down · %1$dms</string>
+    <string name="speed_test_upload">Upload</string>
+    <string name="speed_test_up_label">Up · Mbps</string>
+    <string name="speed_test_up_loaded_ping">Up · %1$dms</string>
+    <string name="speed_test_complete">Complete</string>
+    <string name="speed_test_error">Error</string>
     <string name="run_test">Start</string>
     <string name="stop_test">Stop</string>
+    <string name="network_section_connection">Connection</string>
+    <string name="network_section_ip_history">IP History</string>
+    <string name="network_section_history">History</string>
+    <string name="network_section_events">Events</string>
+    <string name="conn_type">Type</string>
+    <string name="conn_public_ip">Public IP</string>
+    <string name="conn_local_ipv4">Local IPv4</string>
+    <string name="conn_subnet_mask">Subnet Mask</string>
+    <string name="conn_gateway">Gateway</string>
+    <string name="conn_local_ipv6">IPv6</string>
+    <string name="conn_ipv6_link_local">IPv6 Link-Local</string>
+    <string name="conn_dns">DNS</string>
+    <string name="conn_wifi_link">Wi-Fi Link</string>
+    <string name="conn_signal">Signal</string>
+    <string name="conn_check_portal">Check internet access</string>
+    <string name="conn_checking_portal">Checking…</string>
 
-    <string name="channel_downloads">Downloads</string>
-    <string name="channel_torrents">Torrents</string>
+    <!-- DNS Diagnostics -->
+    <string name="dns_section_benchmark">Resolver Benchmark</string>
+    <string name="dns_section_lookup">DNS Lookup</string>
+    <string name="dns_section_hijack">Hijack Check</string>
+    <string name="dns_test_resolvers">Test Resolvers</string>
+    <string name="dns_testing">Testing…</string>
+    <string name="dns_fastest">Fastest</string>
+    <string name="dns_domain_label">Domain</string>
+    <string name="dns_lookup">Lookup</string>
+    <string name="dns_no_records">No records found</string>
+    <string name="dns_check_hijack">Check</string>
+    <string name="dns_private_dns_label">System Private DNS</string>
+    <string name="dns_open_settings">Open Network settings</string>
+    <string name="dns_use_private">Apply to Private DNS</string>
+    <string name="dns_active_private">Active Private DNS</string>
+    <string name="dns_copied_toast">Copied %1$s — paste in Private DNS</string>
+    <string name="dns_record_copied">Copied to clipboard</string>
+
+    <!-- Settings -->
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_keep_awake">Keep Awake</string>
+    <string name="settings_section_updates">Updates</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_color">Dynamic Color</string>
+    <string name="settings_keep_awake_disable_on_lock">Disable when locked</string>
+    <string name="settings_keep_awake_disable_on_lock_cd">Disable Keep Awake when locked</string>
+    <string name="settings_website">Website</string>
+    <string name="settings_feedback">Feedback</string>
+    <string name="update_downloading_percent">Downloading %1$d%%</string>
+
+    <!-- Notification Channels -->
     <string name="channel_network_speed">Live Network Speed</string>
     <string name="channel_keep_awake">Keep Awake</string>
     <string name="channel_updates">App Updates</string>
 
+    <!-- Diagnostic Tools -->
+    <string name="tools_section_ping">Ping</string>
+    <string name="tools_section_traceroute">Traceroute</string>
+    <string name="tools_section_tls">TLS Inspector</string>
+    <string name="tools_section_https_probe">HTTPS Probe</string>
+    <string name="tools_section_endpoints">Saved Endpoints</string>
+    <string name="tools_section_rdap">WHOIS (RDAP)</string>
+    <string name="tools_section_subnet">Subnet Calculator</string>
+    <string name="tools_host_label">Host or IP</string>
+    <string name="tools_tls_label">Host or host:port</string>
+    <string name="tools_url_label">HTTPS URL or domain</string>
+    <string name="tools_rdap_label">Domain or IP</string>
+    <string name="tools_subnet_label">IPv4 / CIDR</string>
+    <string name="tools_subnet_invalid">Enter valid IPv4 or CIDR (e.g. 192.168.1.1/24)</string>
+    <string name="tools_run_ping">Start Ping</string>
+    <string name="tools_run_trace">Start Trace</string>
+    <string name="tools_inspect_tls">Inspect Certificate</string>
+    <string name="tools_run_probe">Probe URL</string>
+    <string name="tools_save_endpoint">Save endpoint</string>
+    <string name="tools_no_endpoints">No saved endpoints yet</string>
+    <string name="tools_check_all">Check All</string>
+    <string name="tools_run_rdap">Lookup</string>
+
+    <!-- Home Screen Widgets -->
     <string name="widget_keep_awake_compact_desc">Toggle Keep Awake with live timer</string>
     <string name="widget_keep_awake_timers_desc">Keep Awake with quick timers and countdown</string>
     <string name="widget_network_speed_desc">Run speed tests right from your home screen</string>
+    <string name="widget_connection_desc">View current network, IPs, and Wi-Fi signal</string>
 </resources>

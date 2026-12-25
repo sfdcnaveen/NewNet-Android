@@ -1,6 +1,5 @@
 package com.newnet.android.core.update
 
-import com.newnet.android.core.download.UrlValidator
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -54,10 +53,13 @@ object AppUpdateChecker {
     private val json = Json { ignoreUnknownKeys = true }
 
     fun isTrustedUpdateUrl(url: String): Boolean {
-        if (!UrlValidator.isValidHttpsUrl(url)) return false
+        val trimmed = url.trim()
+        if (!trimmed.startsWith("https://", ignoreCase = true)) return false
         return runCatching {
-            val host = URI(url.trim()).host?.lowercase().orEmpty()
-            host in trustedAssetHosts
+            val uri = URI(trimmed)
+            uri.scheme?.equals("https", ignoreCase = true) == true &&
+                uri.userInfo.isNullOrEmpty() &&
+                uri.host?.lowercase().orEmpty() in trustedAssetHosts
         }.getOrDefault(false)
     }
 

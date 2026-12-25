@@ -66,7 +66,7 @@ class UpdateCheckWorker(
         )
 
         val notification = NotificationCompat.Builder(context, NewNetApplication.CHANNEL_UPDATES)
-            .setSmallIcon(R.drawable.ic_stat_download)
+            .setSmallIcon(R.drawable.ic_stat_speed)
             .setContentTitle("NewNet update available")
             .setContentText(versionTag)
             .setAutoCancel(true)

@@ -1,23 +1,14 @@
 package com.newnet.android.core.navigation
 
 /**
- * Pure Kotlin helper enforcing dynamic bottom-toolbar tab visibility rules:
- * users may hide any tab in Settings, while always keeping at least one tab enabled.
+ * Pure Kotlin helper enforcing tab visibility rules while keeping at least one tab enabled.
  */
 object TabVisibility {
     const val ROUTE_NETWORK = "network"
-    const val ROUTE_DOWNLOADS = "downloads"
-    const val ROUTE_TORRENTS = "torrents"
-    const val ROUTE_MUSIC = "music"
-    const val ROUTE_WALLPAPERS = "wallpapers"
+    const val ROUTE_DNS = "dns"
+    const val ROUTE_TOOLS = "tools"
 
-    val ORDERED_ROUTES: List<String> = listOf(
-        ROUTE_NETWORK,
-        ROUTE_DOWNLOADS,
-        ROUTE_TORRENTS,
-        ROUTE_MUSIC,
-        ROUTE_WALLPAPERS,
-    )
+    val ORDERED_ROUTES: List<String> = listOf(ROUTE_NETWORK, ROUTE_DNS, ROUTE_TOOLS)
 
     val DEFAULT_ENABLED: Set<String> = ORDERED_ROUTES.toSet()
 
@@ -50,35 +41,12 @@ object TabVisibility {
         return seen.toList()
     }
 
-    fun moveUp(order: List<String>, route: String): List<String> {
-        val current = sanitizeOrder(order).toMutableList()
-        val idx = current.indexOf(route)
-        if (idx <= 0) return current
-        current[idx] = current[idx - 1]
-        current[idx - 1] = route
-        return current
-    }
-
-    fun moveDown(order: List<String>, route: String): List<String> {
-        val current = sanitizeOrder(order).toMutableList()
-        val idx = current.indexOf(route)
-        if (idx < 0 || idx >= current.lastIndex) return current
-        current[idx] = current[idx + 1]
-        current[idx + 1] = route
-        return current
-    }
-
     fun resolveStartRoute(
         enabled: Set<String>,
-        hasSharedUrl: Boolean,
         order: List<String> = ORDERED_ROUTES,
     ): String {
-        if (hasSharedUrl) return ROUTE_DOWNLOADS
         val current = sanitize(enabled)
-        return when {
-            ROUTE_MUSIC in current -> ROUTE_MUSIC
-            else -> sanitizeOrder(order).first { it in current }
-        }
+        return sanitizeOrder(order).first { it in current }
     }
 
     fun orderedEnabled(

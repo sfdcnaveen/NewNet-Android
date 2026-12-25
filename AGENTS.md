@@ -58,5 +58,6 @@ The app should feel like a first-class, modern native Android product built with
 - Keep changes focused and reversible; do not add unnecessary third-party UI frameworks.
 - Keep core logic (signature generation, URL validation, metadata parsing, scrobble eligibility/deduplication, artwork matching) decoupled from Android framework APIs so it is cleanly unit-testable with JUnit/Kotlin tests.
 - Avoid unnecessary background polling: prefer `NotificationListenerService` / `MediaSession` callbacks, event-driven flows, and bounded backoff.
+- **Floating bottom toolbar scroll regression rule:** Never re-introduce `FloatingToolbarDefaults.exitAlwaysScrollBehavior` alongside `TopAppBarDefaults.exitUntilCollapsedScrollBehavior`. Always use `ToolbarScrollVisibility` (`core/navigation/ToolbarScrollVisibility.kt`) via `onPreScroll` (`NestedScrollSource.UserInput`) + `AnimatedVisibility`, reset visibility and top-bar offset on every route change, and keep `ToolbarScrollVisibilityTest` passing.
 - Every task must run `./gradlew test` and build an installable test APK before completion.
 - Use clear branch/PR hygiene (no force-pushing `main`; professional release notes; keep `README.md` up to date).

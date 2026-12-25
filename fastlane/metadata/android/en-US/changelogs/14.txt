@@ -1,0 +1,5 @@
+- Focused NewNet exclusively on Network tools (removed Downloads, Torrents, Music, and Wallpapers)
+- Removed heavy native binaries (yt-dlp, FFmpeg, libtorrent4j), Room, Coil, and storage permissions for a dramatically smaller APK
+- Fixed offline speed test handling: disables Start with "No internet" and routes all errors through FriendlyNetworkError
+- Added loaded ping (bufferbloat), incompressible random uploads, prorated steady-window accounting, and instant deadline cancellation
+- Added ToolbarScrollVisibility state machine + tests, Baseline Profile, string parity check, and github/standard flavors
