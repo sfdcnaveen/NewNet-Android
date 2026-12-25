@@ -13,8 +13,8 @@ android {
         applicationId = "com.newnet.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "0.4.0"
+        versionCode = 16
+        versionName = "0.4.1"
         buildConfigField("boolean", "SELF_UPDATE_ENABLED", "true")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -33,6 +33,28 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            val keystorePath = System.getenv("KEYSTORE_PATH")
+            val keystorePass = System.getenv("KEYSTORE_PASSWORD")
+            val keyAliasEnv = System.getenv("KEY_ALIAS")
+            val keyPass = System.getenv("KEY_PASSWORD") ?: keystorePass
+            if (!keystorePath.isNullOrBlank() &&
+                !keystorePass.isNullOrBlank() &&
+                !keyAliasEnv.isNullOrBlank() &&
+                file(keystorePath).exists()
+            ) {
+                storeFile = file(keystorePath)
+                storePassword = keystorePass
+                keyAlias = keyAliasEnv
+                keyPassword = keyPass
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -41,6 +63,10 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            val relSigning = signingConfigs.getByName("release")
+            if (relSigning.storeFile != null) {
+                signingConfig = relSigning
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

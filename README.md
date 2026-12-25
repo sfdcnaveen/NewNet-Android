@@ -122,11 +122,19 @@ Everything is **100% open source** under GPL-3.0 — you are encouraged to inspe
 - **Obtainium**: Track `https://github.com/sfdcnaveen/NewNet-Android` for automatic update checks without extra app permissions.
 
 ### Verify the APK
-Every tagged release ships a `SHA256SUMS.txt` file alongside the APKs:
+Every tagged release ships signed APKs (`NewNet-Android-<tag>-github.apk` and `NewNet-Android-<tag>-standard.apk`) alongside `SHA256SUMS.txt`.
+
+Official signing certificate (SHA-256):
+
+```text
+30:2D:12:38:10:D0:C9:7B:81:22:C8:0D:34:D2:32:DB:60:3E:2E:31:70:62:2B:0E:3F:28:4A:79:90:8F:32:79
+```
+
+Verify a downloaded APK with:
 
 ```bash
 sha256sum -c SHA256SUMS.txt
-apksigner verify --print-certs <downloaded-apk>.apk
+apksigner verify --print-certs NewNet-Android-<tag>-github.apk
 ```
 
 On Android, you can verify signing certificates with [AppVerifier](https://github.com/soupslurpr/AppVerifier).

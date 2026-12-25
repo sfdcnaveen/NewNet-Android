@@ -1,0 +1,4 @@
+- Fixed invalid/unsigned APK issue from V0.4.0 — releases are now properly signed with the same certificate as V0.3.0 for seamless in-place updates and fresh installs.
+- Renamed release APKs professionally to NewNet-Android-V0.4.1-github.apk and NewNet-Android-V0.4.1-standard.apk with SHA256SUMS.txt.
+- Release workflow now enforces signing and runs apksigner verification before publishing.
+- Updated in-app update checker to skip unsigned APKs and prefer the github flavor APK.
